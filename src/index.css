@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --surface-alt: #e8eef6;
+  --border: #cbd5e1;
+  --text: #0b1324;
+  --muted: #475569;
+  --accent: #0284c7;
+  --accent-fg: #ffffff;
+  --cyber-yellow: #ca8a04;
+  --cyber-yellow-fg: #0b1324;
+  --success: #059669;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --leisure: #be185d;
+  --glow: rgba(2, 132, 199, 0.14);
+  --grid-line: rgba(15, 23, 42, 0.04);
+}
+
+.dark {
+  --bg: #05080f;
+  --surface: #0a101d;
+  --surface-alt: #111b2e;
+  --border: #1d304f;
+  --text: #e6f1ff;
+  --muted: #8aa0be;
+  --accent: #00f0ff;
+  --accent-fg: #041019;
+  --cyber-yellow: #fcee0a;
+  --cyber-yellow-fg: #05080f;
+  --success: #00ff66;
+  --warning: #fcee0a;
+  --danger: #ff2a6d;
+  --leisure: #ff2a85;
+  --glow: rgba(0, 240, 255, 0.16);
+  --grid-line: rgba(0, 240, 255, 0.045);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.dark body {
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(0, 240, 255, 0.08), transparent 36%),
+    radial-gradient(circle at 88% 8%, rgba(255, 42, 133, 0.07), transparent 32%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+
+h1, h2, h3, .font-display {
+  font-family: 'Chakra Petch', 'Inter', system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+code, pre, .font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Subtle CRT scanline overlay in dark mode only */
+.dark .cyber-scanlines::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 2px,
+    rgba(0, 255, 102, 0.018) 3px,
+    transparent 4px
+  );
+}
+
+/* Chamfered Cyberpunk 2077 / Neuromancer HUD card */
+.cyber-card {
+  position: relative;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.dark .cyber-card {
+  box-shadow:
+    inset 0 1px 0 rgba(0, 240, 255, 0.14),
+    0 0 24px -12px rgba(0, 240, 255, 0.18);
+}
+
+.cyber-card-magenta {
+  position: relative;
+  background-color: var(--surface);
+  border: 1px solid rgba(255, 42, 133, 0.35);
+  border-radius: 4px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
+}
+
+.cyber-btn-primary {
+  background-color: var(--cyber-yellow);
+  color: var(--cyber-yellow-fg);
+  font-family: 'Chakra Petch', sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+.cyber-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.cyber-btn-primary:active {
+  transform: translateY(1px);
+}
+
+.cyber-btn-cyan {
+  background-color: var(--accent);
+  color: var(--accent-fg);
+  font-family: 'Chakra Petch', sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+  transition: filter 120ms ease;
+}
+
+.cyber-btn-cyan:hover {
+  filter: brightness(1.08);
+}
+
+.cyber-glow-text {
+  text-shadow: 0 0 14px var(--glow);
+}
+
+@keyframes pulse-led {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.led-pulse {
+  animation: pulse-led 2.2s ease-in-out infinite;
+}
+
+@keyframes ticker-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: ticker-marquee 42s linear infinite;
+}
+
+.ticker-wrap:hover .ticker-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track {
+    animation: none;
+  }
+}
