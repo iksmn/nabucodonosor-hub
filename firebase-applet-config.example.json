@@ -1,0 +1,9 @@
+{
+  "projectId": "seu-projeto-gcp",
+  "appId": "1:000000000000:web:0000000000000000000000",
+  "apiKey": "SUA_FIREBASE_WEB_API_KEY",
+  "authDomain": "seu-projeto-gcp.firebaseapp.com",
+  "storageBucket": "seu-projeto-gcp.firebasestorage.app",
+  "messagingSenderId": "000000000000",
+  "firestoreDatabaseId": "hub-estudos-db"
+}

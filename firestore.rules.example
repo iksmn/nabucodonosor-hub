@@ -1,0 +1,275 @@
+rules_version = '2';
+
+// Assumed Data Model (Single-Owner Private App: owner@example.com):
+// - Collection studyProfiles (ID: {uid}) -> fields:
+//   ownerId: string (required, immutable, == profileId, 1..128),
+//   regime: string (required, 'normal' | 'dificil'),
+//   activeWeek: int (required, 0..5),
+//   completedTasks: map (required, size <= 100),
+//   taskTimers: map (required, size <= 200),
+//   activeTimerId: string (required, 0..128),
+//   activeTimerStartedAt: string (required, 0..64),
+//   quizSize: int (required, 6 | 8 | 10),
+//   quizLevels: map (required, size <= 20),
+//   quizReviews: list (required, unique strings, size <= 100),
+//   quizMastered: map (required, size <= 200),
+//   quizSessionsCount: int (required, 0..100000),
+//   selfAssessmentQuarter: string (required, 1..20),
+//   selfAssessmentScores: map (required, size <= 20),
+//   selfAssessmentNotes: string (required, 0..2000),
+//   updatedAt: string (required, 1..64)
+// - Collection quadrantItems (ID: auto) -> fields:
+//   ownerId: string (required, immutable, 1..128),
+//   title: string (required, 1..200),
+//   area: string (required, 'sql' | 'dotnet' | 'uniube' | 'base'),
+//   quad: string (required, 'q1' | 'q2' | 'q3' | 'q4'),
+//   createdAt: string (required, immutable, 1..64),
+//   updatedAt: string (required, 1..64)
+// - Collection languageSchedules (ID: auto) -> fields:
+//   ownerId: string (required, immutable, 1..128),
+//   language: string (required, 'en' | 'it' | 'fr' | 'de' | 'es' | 'zh' | 'ru' | 'other'),
+//   languageLabel: string (required, 1..60),
+//   title: string (required, 1..200),
+//   stage: string (required, 0..100),
+//   status: string (required, 'planned' | 'in_progress' | 'done'),
+//   ankiCards: string (required, 0..60),
+//   notes: string (required, 0..500),
+//   updatedAt: string (required, 1..64)
+// - Collection ankiLogs (ID: {uid}_w{weekIndex}_{dayIndex}) -> fields:
+//   ownerId: string (required, immutable, 1..128),
+//   weekIndex: int (required, immutable, 0..5),
+//   dayIndex: int (required, immutable, 0..6),
+//   enDone: bool (required),
+//   itDone: bool (required),
+//   minutes: int (required, 0..120),
+//   updatedAt: string (required, 1..64)
+// - Collection tokenLogs (ID: auto) -> fields:
+//   ownerId: string (required, immutable, 1..128),
+//   date: string (required, 1..32),
+//   provider: string (required, 'gemini' | 'gpt' | 'claude' | 'deepseek' | 'qwen' | 'other'),
+//   topic: string (required, 1..160),
+//   inputTokens: int (required, 0..100000000),
+//   outputTokens: int (required, 0..100000000),
+//   notes: string (required, 0..300),
+//   createdAt: string (required, immutable, 1..64)
+//
+// Access Matrix (Locked exclusively to verified email owner@example.com):
+// - studyProfiles: get/create/update/delete -> authorized owner only; list -> denied
+// - quadrantItems: get/list/create/update/delete -> authorized owner only (ownerId & createdAt immutable)
+// - languageSchedules: get/list/create/update/delete -> authorized owner only (ownerId immutable)
+// - ankiLogs: get/list/create/update/delete -> authorized owner only (ownerId, weekIndex, dayIndex immutable)
+// - tokenLogs: get/list/create/update/delete -> authorized owner only (ownerId & createdAt immutable)
+// - All other accounts and all other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAuthorizedOwner() {
+      return isAuthenticated()
+        && request.auth.token.email == 'owner@example.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthorizedOwner() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidStudyProfile(data, profileId) {
+      return hasRequiredFields(data, [
+          'ownerId', 'regime', 'activeWeek', 'completedTasks',
+          'taskTimers', 'activeTimerId', 'activeTimerStartedAt',
+          'quizSize', 'quizLevels', 'quizReviews', 'quizMastered',
+          'quizSessionsCount', 'selfAssessmentQuarter', 'selfAssessmentScores',
+          'selfAssessmentNotes', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId', 'regime', 'activeWeek', 'completedTasks',
+          'taskTimers', 'activeTimerId', 'activeTimerStartedAt',
+          'quizSize', 'quizLevels', 'quizReviews', 'quizMastered',
+          'quizSessionsCount', 'selfAssessmentQuarter', 'selfAssessmentScores',
+          'selfAssessmentNotes', 'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && data.ownerId == profileId
+        && data.regime in ['normal', 'dificil']
+        && data.activeWeek is int && data.activeWeek >= 0 && data.activeWeek <= 5
+        && data.completedTasks is map && data.completedTasks.keys().size() <= 100
+        && data.taskTimers is map && data.taskTimers.keys().size() <= 200
+        && isBoundedString(data.activeTimerId, 128)
+        && isBoundedString(data.activeTimerStartedAt, 64)
+        && data.quizSize is int && data.quizSize in [6, 8, 10]
+        && data.quizLevels is map && data.quizLevels.keys().size() <= 20
+        && data.quizReviews is list && data.quizReviews.size() <= 100
+        && data.quizReviews.toSet().size() == data.quizReviews.size()
+        && data.quizMastered is map && data.quizMastered.keys().size() <= 200
+        && data.quizSessionsCount is int && data.quizSessionsCount >= 0 && data.quizSessionsCount <= 100000
+        && isNonEmptyString(data.selfAssessmentQuarter, 20)
+        && data.selfAssessmentScores is map && data.selfAssessmentScores.keys().size() <= 20
+        && isBoundedString(data.selfAssessmentNotes, 2000)
+        && isNonEmptyString(data.updatedAt, 64);
+    }
+
+    function isValidQuadrantItem(data) {
+      return hasRequiredFields(data, [
+          'ownerId', 'title', 'area', 'quad', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId', 'title', 'area', 'quad', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.title, 200)
+        && data.area in ['sql', 'dotnet', 'uniube', 'base']
+        && data.quad in ['q1', 'q2', 'q3', 'q4']
+        && isNonEmptyString(data.createdAt, 64)
+        && isNonEmptyString(data.updatedAt, 64);
+    }
+
+    function isValidLanguageSchedule(data) {
+      return hasRequiredFields(data, [
+          'ownerId', 'language', 'languageLabel', 'title', 'stage',
+          'status', 'ankiCards', 'notes', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId', 'language', 'languageLabel', 'title', 'stage',
+          'status', 'ankiCards', 'notes', 'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && data.language in ['en', 'it', 'fr', 'de', 'es', 'zh', 'ru', 'other']
+        && isNonEmptyString(data.languageLabel, 60)
+        && isNonEmptyString(data.title, 200)
+        && isBoundedString(data.stage, 100)
+        && data.status in ['planned', 'in_progress', 'done']
+        && isBoundedString(data.ankiCards, 60)
+        && isBoundedString(data.notes, 500)
+        && isNonEmptyString(data.updatedAt, 64);
+    }
+
+    function isValidAnkiLog(data, logId) {
+      return hasRequiredFields(data, [
+          'ownerId', 'weekIndex', 'dayIndex', 'enDone', 'itDone', 'minutes', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId', 'weekIndex', 'dayIndex', 'enDone', 'itDone', 'minutes', 'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && data.weekIndex is int && data.weekIndex >= 0 && data.weekIndex <= 5
+        && data.dayIndex is int && data.dayIndex >= 0 && data.dayIndex <= 6
+        && data.enDone is bool
+        && data.itDone is bool
+        && data.minutes is int && data.minutes >= 0 && data.minutes <= 120
+        && isNonEmptyString(data.updatedAt, 64)
+        && logId == data.ownerId + '_w' + string(data.weekIndex) + '_' + string(data.dayIndex);
+    }
+
+    function isValidTokenLog(data) {
+      return hasRequiredFields(data, [
+          'ownerId', 'date', 'provider', 'topic', 'inputTokens', 'outputTokens', 'notes', 'createdAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId', 'date', 'provider', 'topic', 'inputTokens', 'outputTokens', 'notes', 'createdAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.date, 32)
+        && data.provider in ['gemini', 'gpt', 'claude', 'deepseek', 'qwen', 'other']
+        && isNonEmptyString(data.topic, 160)
+        && data.inputTokens is int && data.inputTokens >= 0 && data.inputTokens <= 100000000
+        && data.outputTokens is int && data.outputTokens >= 0 && data.outputTokens <= 100000000
+        && isBoundedString(data.notes, 300)
+        && isNonEmptyString(data.createdAt, 64);
+    }
+
+    match /studyProfiles/{profileId} {
+      allow get: if isOwner(profileId);
+      allow list: if false;
+      allow create: if isOwner(profileId)
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidStudyProfile(request.resource.data, profileId);
+      allow update: if isOwner(profileId)
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidStudyProfile(request.resource.data, profileId);
+      allow delete: if isOwner(profileId)
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /quadrantItems/{itemId} {
+      allow get, list: if isAuthorizedOwner() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthorizedOwner()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidQuadrantItem(request.resource.data);
+      allow update: if isAuthorizedOwner()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidQuadrantItem(request.resource.data);
+      allow delete: if isAuthorizedOwner()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /languageSchedules/{entryId} {
+      allow get, list: if isAuthorizedOwner() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthorizedOwner()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidLanguageSchedule(request.resource.data);
+      allow update: if isAuthorizedOwner()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidLanguageSchedule(request.resource.data);
+      allow delete: if isAuthorizedOwner()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /ankiLogs/{logId} {
+      allow get, list: if isAuthorizedOwner() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthorizedOwner()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidAnkiLog(request.resource.data, logId);
+      allow update: if isAuthorizedOwner()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'weekIndex', 'dayIndex'])
+        && isValidAnkiLog(request.resource.data, logId);
+      allow delete: if isAuthorizedOwner()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /tokenLogs/{logId} {
+      allow get, list: if isAuthorizedOwner() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthorizedOwner()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidTokenLog(request.resource.data);
+      allow update: if isAuthorizedOwner()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidTokenLog(request.resource.data);
+      allow delete: if isAuthorizedOwner()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,55 @@
+# NABUCODONOSOR // Hub de Estudos
+
+Console web pessoal com estética **Cyberpunk 2077 / Matrix / Neuromancer** para gerenciamento de estudos em **Backend C#/.NET, SQL Server, Engenharia da Computação e 7 Ilhas de Idiomas**, com sincronização em tempo real e acesso privado travado a um único operador autenticado.
+
+## Funcionalidades
+- **World Clock Ticker:** barra deslizante contínua no topo com relógios ao vivo em LA, NY, Londres, Paris, Amsterdam, Moscow, Teerã, Delhi, Pequim e Tóquio.
+- **01 // Plano Semanal:** 6 semanas de pré-temporada em fila sequencial (modos *Normal* e *Difícil* sem dívida de estudo) com cronômetro **Play/Pause** por atividade.
+- **02 // Quiz Diário (`N0 → N2`):** questionário adaptativo em 8 trilhas técnicas (`SQL Server`, `C#`, `.NET`, `Backend`, `Git`, `Linux`, `Eng. Soft.`, `Arq. Comp.`) com botão **Não sei**, fila prioritária de revisão e questões em inglês técnico.
+- **03 // Matriz 4Q:** quadro editável dos 4 Quadrantes do Conhecimento (*Não sei que não sei*, *Sei que não sei*, *Sei que sei*, *Não sei que sei*).
+- **04 // Udemy & Carreira:** mapa cirúrgico do curso C# Essencial, telemetria de autoavaliação trimestral e protocolo de micro-estudo no expediente.
+- **05 // Idiomas (Lazer):** espaço separado (zero dívida técnica) com tracker diário de Anki (`10 min/dia`) e cronograma das 7 ilhas (EN, IT, FR, DE, ES, ZH, RU) com timer **Play/Pause**.
+- **06 // Telemetria & Quota:** estimativa em tempo real de armazenamento por coleção, tempo total contabilizado pelos timers e somatória semanal/geral de consumo de tokens LLM.
+
+## Stack
+- **Frontend:** React 19, TypeScript, Vite 6, Tailwind CSS v4, Lucide Icons
+- **Persistência & Auth:** Firebase Web SDK (Google Sign-In + Firestore Enterprise com isolamento por proprietário verificado)
+- **Servidor:** Node.js 22 + Express (`server.js`), pronto para Google Cloud Run (`PORT` / `0.0.0.0`)
+
+## Configuração Local (Fedora / Linux e Windows)
+
+1. **Instale as dependências** (`bun` ou `npm`):
+   ```bash
+   bun install
+   # ou: npm install
+   ```
+
+2. **Configure as variáveis locais** (arquivos ignorados pelo Git):
+   - **Fedora / Bash:**
+     ```bash
+     cp .env.example .env.local
+     cp firebase-applet-config.example.json firebase-applet-config.json
+     cp firestore.rules.example firestore.rules
+     ```
+   - **Windows / PowerShell:**
+     ```powershell
+     Copy-Item .env.example .env.local
+     Copy-Item firebase-applet-config.example.json firebase-applet-config.json
+     Copy-Item firestore.rules.example firestore.rules
+     ```
+
+3. **Preencha seus dados reais nos arquivos locais:**
+   - Em `.env.local`, defina `VITE_ALLOWED_EMAIL` com o e-mail verificado da sua conta Google.
+   - Em `firebase-applet-config.json`, cole a configuração do seu Firebase Web App e o `firestoreDatabaseId`.
+   - Em `firestore.rules`, substitua `owner@example.com` pelo mesmo e-mail verificado antes de publicar as regras no Firestore.
+
+4. **Execute localmente:**
+   ```bash
+   bun run dev      # desenvolvimento (Vite)
+   bun run build    # valida TypeScript + gera dist/
+   npm start        # sobe server.js na porta PORT (padrão 8080)
+   ```
+
+## Segurança
+- Nenhum e-mail pessoal, chave de projeto ou regra com dados privados é versionado neste repositório.
+- O acesso aos dados é bloqueado em duas camadas: checagem fail-closed no frontend (`VITE_ALLOWED_EMAIL`) e regras estritas de proprietário verificado no servidor (`firestore.rules.example`).
