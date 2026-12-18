@@ -4,8 +4,10 @@ rules_version = '2';
 // - Collection studyProfiles (ID: {uid}) -> fields:
 //   ownerId: string (required, immutable, == profileId, 1..128),
 //   regime: string (required, 'normal' | 'dificil'),
-//   activeWeek: int (required, 0..5),
+//   activeWeek: int (required, 0..52),
 //   completedTasks: map (required, size <= 100),
+//   taskWeekOverrides: map (required, size <= 200),
+//   lastSundayRollover: string (required, 0..32),
 //   taskTimers: map (required, size <= 200),
 //   activeTimerId: string (required, 0..128),
 //   activeTimerStartedAt: string (required, 0..64),
@@ -14,6 +16,8 @@ rules_version = '2';
 //   quizReviews: list (required, unique strings, size <= 100),
 //   quizMastered: map (required, size <= 200),
 //   quizSessionsCount: int (required, 0..100000),
+//   quizWeekKey: string (required, 0..16),
+//   quizWeekDone: int (required, 0..6),
 //   selfAssessmentQuarter: string (required, 1..20),
 //   selfAssessmentScores: map (required, size <= 20),
 //   selfAssessmentNotes: string (required, 0..2000),
@@ -37,7 +41,7 @@ rules_version = '2';
 //   updatedAt: string (required, 1..64)
 // - Collection ankiLogs (ID: {uid}_w{weekIndex}_{dayIndex}) -> fields:
 //   ownerId: string (required, immutable, 1..128),
-//   weekIndex: int (required, immutable, 0..5),
+//   weekIndex: int (required, immutable, 0..52),
 //   dayIndex: int (required, immutable, 0..6),
 //   enDone: bool (required),
 //   itDone: bool (required),
@@ -101,6 +105,7 @@ service cloud.firestore {
     function isValidStudyProfile(data, profileId) {
       return hasRequiredFields(data, [
           'ownerId', 'regime', 'activeWeek', 'completedTasks',
+          'taskWeekOverrides', 'lastSundayRollover',
           'taskTimers', 'activeTimerId', 'activeTimerStartedAt',
           'quizSize', 'quizLevels', 'quizReviews', 'quizMastered',
           'quizSessionsCount', 'quizWeekKey', 'quizWeekDone',
@@ -109,6 +114,7 @@ service cloud.firestore {
         ])
         && hasOnlyAllowedFields(data, [
           'ownerId', 'regime', 'activeWeek', 'completedTasks',
+          'taskWeekOverrides', 'lastSundayRollover',
           'taskTimers', 'activeTimerId', 'activeTimerStartedAt',
           'quizSize', 'quizLevels', 'quizReviews', 'quizMastered',
           'quizSessionsCount', 'quizWeekKey', 'quizWeekDone',
@@ -118,8 +124,10 @@ service cloud.firestore {
         && isNonEmptyString(data.ownerId, 128)
         && data.ownerId == profileId
         && data.regime in ['normal', 'dificil']
-        && data.activeWeek is int && data.activeWeek >= 0 && data.activeWeek <= 5
+        && data.activeWeek is int && data.activeWeek >= 0 && data.activeWeek <= 52
         && data.completedTasks is map && data.completedTasks.keys().size() <= 100
+        && data.taskWeekOverrides is map && data.taskWeekOverrides.keys().size() <= 200
+        && isBoundedString(data.lastSundayRollover, 32)
         && data.taskTimers is map && data.taskTimers.keys().size() <= 200
         && isBoundedString(data.activeTimerId, 128)
         && isBoundedString(data.activeTimerStartedAt, 64)
@@ -180,7 +188,7 @@ service cloud.firestore {
           'ownerId', 'weekIndex', 'dayIndex', 'enDone', 'itDone', 'minutes', 'updatedAt'
         ])
         && isNonEmptyString(data.ownerId, 128)
-        && data.weekIndex is int && data.weekIndex >= 0 && data.weekIndex <= 5
+        && data.weekIndex is int && data.weekIndex >= 0 && data.weekIndex <= 52
         && data.dayIndex is int && data.dayIndex >= 0 && data.dayIndex <= 6
         && data.enDone is bool
         && data.itDone is bool

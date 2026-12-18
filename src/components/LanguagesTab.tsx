@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -15,15 +15,16 @@ import {
   DAYS_PT,
   formatTimerSeconds,
   LANGUAGE_META,
-  WEEKS,
   type AnkiLogDoc,
   type LanguageCode,
   type LanguageScheduleDoc,
   type LessonStatus,
+  type ResolvedWeekPlan,
 } from '../data/studyData';
 
 interface LanguagesTabProps {
   activeWeek: number;
+  weeks: ResolvedWeekPlan[];
   activeTimerId: string;
   liveElapsedMap: Record<string, number>;
   schedules: LanguageScheduleDoc[];
@@ -65,6 +66,7 @@ const STATUS_META: Record<
 
 export function LanguagesTab({
   activeWeek,
+  weeks,
   activeTimerId,
   liveElapsedMap,
   schedules,
@@ -84,6 +86,10 @@ export function LanguagesTab({
   const [ankiCards, setAnkiCards] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setSelectedWeek(Math.min(Math.max(activeWeek, 0), Math.max(0, weeks.length - 1)));
+  }, [activeWeek, weeks.length]);
 
   const handleLangSelect = (code: LanguageCode) => {
     setLanguage(code);
@@ -184,7 +190,7 @@ export function LanguagesTab({
             onChange={(e) => setSelectedWeek(Number(e.target.value))}
             className="font-mono text-xs px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--text)]"
           >
-            {WEEKS.map((w, i) => (
+            {weeks.map((w, i) => (
               <option key={w.shortLabel} value={i}>
                 {w.shortLabel}
               </option>

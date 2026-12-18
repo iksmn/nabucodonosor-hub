@@ -4,7 +4,7 @@ Console web pessoal com estética **Cyberpunk 2077 / Matrix / Neuromancer** para
 
 ## Funcionalidades
 - **World Clock Ticker:** barra deslizante contínua no topo com relógios ao vivo em LA, NY, Londres, Paris, Amsterdam, Moscow, Teerã, Delhi, Pequim e Tóquio.
-- **01 // Plano Semanal:** 6 semanas de pré-temporada em fila sequencial (modos *Normal* e *Difícil* sem dívida de estudo), cronômetro **Play/Pause** por atividade e 1 sessão semanal **Papel & Caneta (Zero LLM)** em rotação por *Discrete Mathematics (Epp)*, *Grokking Algorithms*, *Grokking Data Structures* e *Sinais e Sistemas Lineares*.
+- **01 // Plano Semanal:** fila sequencial deslizante com **Fechamento de Domingo (sem débito)** — atividades não concluídas são adiadas automaticamente para a semana seguinte com rebalanceamento de carga (criando semanas extras quando necessário), modos *Normal* e *Difícil*, cronômetro **Play/Pause** por atividade e 1 sessão semanal **Papel & Caneta (Zero LLM)** em rotação por *Discrete Mathematics (Epp)*, *Grokking Algorithms*, *Grokking Data Structures* e *Sinais e Sistemas Lineares*.
 - **02 // Quiz Diário (`N0 → N2`):** cadência semanal de até **6 questionários (Seg–Sáb)** sem débito (o não respondido rola limpo para a semana seguinte), em 8 trilhas técnicas com botão **Não sei** e inglês técnico.
 - **03 // Matriz 4Q:** quadro editável dos 4 Quadrantes do Conhecimento (*Não sei que não sei*, *Sei que não sei*, *Sei que sei*, *Não sei que sei*).
 - **04 // Udemy & Carreira:** mapa cirúrgico do curso C# Essencial, telemetria de autoavaliação trimestral e protocolo de micro-estudo no expediente.

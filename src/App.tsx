@@ -44,13 +44,13 @@ import {
   signOutUser,
 } from './firebase';
 import {
+  buildDynamicWeeks,
   createInitialLanguageSchedules,
   createInitialProfile,
   createInitialQuadrants,
   createInitialTokenLogs,
   formatTimerSeconds,
   QUIZ_TRACKS,
-  WEEKS,
   type AnkiLogDoc,
   type AreaId,
   type LanguageCode,
@@ -88,6 +88,8 @@ function normalizeProfile(raw: Partial<StudyProfileDoc>, uid: string): StudyProf
     ...raw,
     ownerId: uid,
     completedTasks: raw.completedTasks ?? base.completedTasks,
+    taskWeekOverrides: raw.taskWeekOverrides ?? {},
+    lastSundayRollover: raw.lastSundayRollover ?? '',
     taskTimers: raw.taskTimers ?? {},
     activeTimerId: raw.activeTimerId ?? '',
     activeTimerStartedAt: raw.activeTimerStartedAt ?? '',
@@ -576,17 +578,25 @@ export function App() {
     [ensureAuthenticated]
   );
 
+  const dynamicWeeks = useMemo(
+    () => buildDynamicWeeks(profile.taskWeekOverrides),
+    [profile.taskWeekOverrides]
+  );
+
   const handleCopyGlobalSummary = async () => {
-    const w = WEEKS[profile.activeWeek] || WEEKS[0];
+    const w = dynamicWeeks[profile.activeWeek] || dynamicWeeks[0];
     const doneCount = w.tasks.filter((t) => profile.completedTasks[t.id]).length;
     const levelsText = QUIZ_TRACKS.map(
       (t) => `${t.label}: N${profile.quizLevels[t.id] ?? 0}`
     ).join(' | ');
     const langDone = languageSchedules.filter((s) => s.status === 'done').length;
     const totalTracked = Object.values(liveElapsedMap).reduce((a, b) => a + b, 0);
+    const rolloverTag = profile.lastSundayRollover
+      ? ` | último fechamento dom: ${profile.lastSundayRollover}`
+      : '';
     const summary = [
       `Resumo NABUCODONOSOR — ${new Date().toLocaleDateString('pt-BR')}`,
-      `- Semana ativa: ${w.shortLabel} (${doneCount}/${w.tasks.length} tarefas técnicas, modo ${profile.regime}, tempo cronometrado: ${formatTimerSeconds(totalTracked)})`,
+      `- Semana ativa: ${w.shortLabel} (${doneCount}/${w.tasks.length} tarefas técnicas, modo ${profile.regime}, tempo cronometrado: ${formatTimerSeconds(totalTracked)}${rolloverTag})`,
       `- Quiz Diário: ${levelsText} | Pendências: ${profile.quizReviews.length}`,
       `- 4 Quadrantes: ${quadrants.filter((q) => q.quad === 'q3').length} em "Sei que sei", ${quadrants.filter((q) => q.quad === 'q2').length} em foco`,
       `- Idiomas (7 ilhas): ${langDone}/${languageSchedules.length} aulas concluídas`,
@@ -894,6 +904,7 @@ export function App() {
         {activeTab === 'languages' && (
           <LanguagesTab
             activeWeek={profile.activeWeek}
+            weeks={dynamicWeeks}
             activeTimerId={profile.activeTimerId}
             liveElapsedMap={liveElapsedMap}
             schedules={languageSchedules}

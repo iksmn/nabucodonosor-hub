@@ -1,9 +1,22 @@
-import { useState } from 'react';
-import { CheckCircle2, Circle, Clock, Copy, Pause, Play, Sparkles } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import {
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Copy,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
+import {
+  buildDynamicWeeks,
   CAT_META,
+  computeSundayRollover,
   formatTimerSeconds,
-  WEEKS,
+  getLocalDateKey,
   type RegimeMode,
   type StudyProfileDoc,
   type TaskCategory,
@@ -33,10 +46,31 @@ export function WeeklyPlanTab({
 }: WeeklyPlanTabProps) {
   const [catFilter, setCatFilter] = useState<'all' | TaskCategory>('all');
   const [copiedMsg, setCopiedMsg] = useState('');
+  const [showRolloverModal, setShowRolloverModal] = useState(false);
+  const [rollingOver, setRollingOver] = useState(false);
 
-  const weekIdx = Math.min(Math.max(profile.activeWeek, 0), WEEKS.length - 1);
-  const week = WEEKS[weekIdx];
+  const dynamicWeeks = useMemo(
+    () => buildDynamicWeeks(profile.taskWeekOverrides),
+    [profile.taskWeekOverrides]
+  );
+
+  const weekIdx = Math.min(Math.max(profile.activeWeek, 0), dynamicWeeks.length - 1);
+  const week = dynamicWeeks[weekIdx];
   const regime: RegimeMode = profile.regime;
+
+  const isSundayToday = new Date().getDay() === 0;
+  const hasOverrides = Object.keys(profile.taskWeekOverrides || {}).length > 0;
+
+  const rolloverPreview = useMemo(
+    () =>
+      computeSundayRollover(
+        weekIdx,
+        profile.completedTasks,
+        profile.taskWeekOverrides || {},
+        regime
+      ),
+    [weekIdx, profile.completedTasks, profile.taskWeekOverrides, regime]
+  );
 
   const scopedTasks =
     regime === 'dificil' ? week.tasks.filter((t) => t.core) : week.tasks;
@@ -64,6 +98,37 @@ export function WeeklyPlanTab({
     await onUpdateProfile({ completedTasks: nextCompleted });
   };
 
+  const handleConfirmSundayRollover = async () => {
+    setRollingOver(true);
+    try {
+      if (profile.activeTimerId) {
+        await onToggleTimer(profile.activeTimerId);
+      }
+      await onUpdateProfile({
+        taskWeekOverrides: rolloverPreview.nextOverrides,
+        activeWeek: rolloverPreview.toWeek,
+        lastSundayRollover: getLocalDateKey(),
+      });
+      setShowRolloverModal(false);
+    } finally {
+      setRollingOver(false);
+    }
+  };
+
+  const handleResetSchedule = async () => {
+    setRollingOver(true);
+    try {
+      await onUpdateProfile({
+        taskWeekOverrides: {},
+        activeWeek: Math.min(profile.activeWeek, 5),
+        lastSundayRollover: '',
+      });
+      setShowRolloverModal(false);
+    } finally {
+      setRollingOver(false);
+    }
+  };
+
   const handleCopyMarkdown = async () => {
     const tasks = regime === 'dificil' ? week.tasks.filter((t) => t.core) : week.tasks;
     const lines = [
@@ -78,8 +143,9 @@ export function WeeklyPlanTab({
       group.forEach((t) => {
         const spent = liveElapsedMap[t.id] || 0;
         const spentTag = spent > 0 ? ` · gasto: ${formatTimerSeconds(spent)}` : '';
+        const deferredTag = t.deferredCount > 0 ? ` · adiada de Sem ${t.baseWeek + 1}` : '';
         lines.push(
-          `- [${profile.completedTasks[t.id] ? 'x' : ' '}] (${t.mins} min${spentTag}) ${t.title} — *${t.dod}*`
+          `- [${profile.completedTasks[t.id] ? 'x' : ' '}] (${t.mins} min${spentTag}${deferredTag}) ${t.title} — *${t.dod}*`
         );
       });
       lines.push('');
@@ -104,9 +170,14 @@ export function WeeklyPlanTab({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--muted)]">
               <span className="px-2 py-0.5 rounded border border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)] font-semibold">
-                OP // PRÉ-TEMPORADA · 16/12 → 31/01
+                OP // CRONOGRAMA DESLIZANTE · DOMINGO
               </span>
               <span>FILA SEQUENCIAL · ZERO DÍVIDA</span>
+              {profile.lastSundayRollover && (
+                <span className="px-2 py-0.5 rounded border border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success)]">
+                  ÚLTIMO_FECHAMENTO: {profile.lastSundayRollover}
+                </span>
+              )}
             </div>
             <h2 className="text-base sm:text-lg font-bold tracking-wide">{week.title}</h2>
             <p className="text-xs sm:text-sm text-[var(--muted)]">{week.goal}</p>
@@ -138,9 +209,9 @@ export function WeeklyPlanTab({
           </div>
         </div>
 
-        {/* Seletor das 6 semanas */}
+        {/* Seletor das semanas (base + estendidas automaticamente) */}
         <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {WEEKS.map((w, i) => {
+          {dynamicWeeks.map((w, i) => {
             const active = i === weekIdx;
             const wScoped = regime === 'dificil' ? w.tasks.filter((t) => t.core) : w.tasks;
             const wDone = wScoped.filter((t) => profile.completedTasks[t.id]).length;
@@ -148,10 +219,15 @@ export function WeeklyPlanTab({
               <button
                 key={w.shortLabel}
                 type="button"
-                onClick={() => onUpdateProfile({ activeWeek: i })}
+                onClick={() => {
+                  setShowRolloverModal(false);
+                  onUpdateProfile({ activeWeek: i });
+                }}
                 className={`px-3 py-2 rounded text-xs font-mono whitespace-nowrap border transition cursor-pointer flex items-center gap-2 ${
                   active
                     ? 'border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)] font-semibold'
+                    : w.isExtended
+                    ? 'border-dashed border-[var(--leisure)]/50 bg-[var(--surface-alt)] text-[var(--leisure)] hover:border-[var(--leisure)]'
                     : 'border-[var(--border)] bg-[var(--surface-alt)] text-[var(--muted)] hover:text-[var(--text)]'
                 }`}
               >
@@ -186,7 +262,7 @@ export function WeeklyPlanTab({
           </div>
         </div>
 
-        {/* Filtros + ações */}
+        {/* Filtros + ações (inclui Fechamento de Domingo) */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
           <div className="flex flex-wrap gap-1.5 font-mono">
             {(
@@ -213,22 +289,147 @@ export function WeeklyPlanTab({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={handleCopyMarkdown}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] hover:border-[var(--accent)] font-mono transition cursor-pointer"
-          >
-            <Copy className="w-3.5 h-3.5 text-[var(--accent)]" />
-            <span>{copiedMsg || 'EXPORT_MD'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5 font-mono">
+            <button
+              type="button"
+              onClick={() => setShowRolloverModal((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border font-semibold transition cursor-pointer ${
+                showRolloverModal || isSundayToday
+                  ? 'border-[var(--cyber-yellow)] bg-[var(--cyber-yellow)] text-[var(--cyber-yellow-fg)]'
+                  : 'border-[var(--cyber-yellow)]/60 bg-[var(--cyber-yellow)]/10 text-[var(--cyber-yellow)] hover:bg-[var(--cyber-yellow)]/20'
+              }`}
+            >
+              <CalendarClock className="w-3.5 h-3.5" />
+              <span>
+                {isSundayToday ? 'HOJE É DOMINGO · FECHAR SEMANA' : 'FECHAR SEMANA (DOMINGO)'}
+              </span>
+            </button>
+
+            {hasOverrides && (
+              <button
+                type="button"
+                disabled={rollingOver}
+                onClick={handleResetSchedule}
+                title="Restaurar datas originais (mantém tarefas concluídas)"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--accent)] transition cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>BASE</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleCopyMarkdown}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text)] hover:border-[var(--accent)] transition cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>{copiedMsg || 'EXPORT_MD'}</span>
+            </button>
+          </div>
         </div>
+
+        {/* Painel Preview do Fechamento de Domingo (Zero Débito) */}
+        {showRolloverModal && (
+          <div className="rounded border border-[var(--cyber-yellow)]/60 bg-[var(--bg)]/95 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+              <div className="flex items-center gap-2 font-mono text-xs font-bold text-[var(--cyber-yellow)] uppercase">
+                <CalendarClock className="w-4 h-4" />
+                <span>
+                  RITO DE DOMINGO // FECHAMENTO DA {week.shortLabel.toUpperCase()} (SEM DÉBITO)
+                </span>
+              </div>
+              <span className="font-mono text-[11px] text-[var(--muted)]">
+                Teto rebalanceado: ~{fmtMins(rolloverPreview.budgetMins)}/sem · máx. 1 Papel/sem
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-xs">
+              <div className="rounded border border-[var(--success)]/40 bg-[var(--success)]/8 p-2.5">
+                <div className="text-[11px] text-[var(--muted)]">CONCLUÍDAS (ARQUIVADAS AQUI)</div>
+                <div className="text-base font-bold text-[var(--success)]">
+                  {rolloverPreview.completedInWeek.length} tarefas
+                </div>
+              </div>
+              <div className="rounded border border-[var(--cyber-yellow)]/40 bg-[var(--cyber-yellow)]/8 p-2.5">
+                <div className="text-[11px] text-[var(--muted)]">
+                  ADIADAS → SEM {rolloverPreview.toWeek + 1}
+                </div>
+                <div className="text-base font-bold text-[var(--cyber-yellow)]">
+                  {rolloverPreview.deferredFromWeek.length} tarefas
+                </div>
+              </div>
+              <div className="rounded border border-[var(--accent)]/40 bg-[var(--accent)]/8 p-2.5">
+                <div className="text-[11px] text-[var(--muted)]">
+                  CARGA DA SEM {rolloverPreview.toWeek + 1} APÓS AJUSTE
+                </div>
+                <div className="text-base font-bold text-[var(--accent)]">
+                  ~{fmtMins(rolloverPreview.nextWeekTotalMins)} ({rolloverPreview.totalWeeksAfter} sem. na fila)
+                </div>
+              </div>
+            </div>
+
+            {rolloverPreview.deferredFromWeek.length > 0 ? (
+              <div className="space-y-1.5 text-xs">
+                <div className="font-mono text-[11px] text-[var(--muted)] uppercase">
+                  Pendentes que deslizam para frente mantendo a ordem (as futuras empurram sem dobrar carga):
+                </div>
+                <ul className="space-y-1 pl-1">
+                  {rolloverPreview.deferredFromWeek.map((t) => (
+                    <li key={t.id} className="flex items-center gap-2 text-[var(--text)]">
+                      <ArrowRight className="w-3.5 h-3.5 text-[var(--cyber-yellow)] shrink-0" />
+                      <span className="truncate">{t.title}</span>
+                      <span className="font-mono text-[11px] text-[var(--muted)] shrink-0">
+                        (~{t.mins}m)
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--success)] font-mono">
+                100% das atividades sequenciais desta semana foram concluídas! Confirmar apenas avança para a Semana {rolloverPreview.toWeek + 1}.
+              </p>
+            )}
+
+            {rolloverPreview.closedRecurring.length > 0 && (
+              <p className="text-[11px] font-mono text-[var(--muted)]">
+                * Hábito recorrente de Quiz Diário desta semana fecha sem débito (a semana seguinte já inicia zerada em 0/6).
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1 font-mono text-xs">
+              <button
+                type="button"
+                onClick={() => setShowRolloverModal(false)}
+                className="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+              >
+                CANCELAR
+              </button>
+              <button
+                type="button"
+                disabled={rollingOver}
+                onClick={handleConfirmSundayRollover}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded border border-[var(--success)] bg-[var(--success)] text-[var(--accent-fg)] font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
+              >
+                <span>
+                  {rollingOver
+                    ? 'APLICANDO...'
+                    : `CONFIRMAR & AVANÇAR → SEM ${rolloverPreview.toWeek + 1}`}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Nota sobre Uniube e atalho para Idiomas */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded border border-dashed border-[var(--border)] bg-[var(--surface)]/80 px-4 py-3 text-xs text-[var(--muted)]">
         <div>
-          <strong className="font-mono text-[var(--cyber-yellow)]">SYS.NOTE //</strong> Apenas
-          missões técnicas entram na barra acima. Use o botão <strong className="text-[var(--text)]">Play/Pause</strong> para contabilizar o tempo real gasto em cada atividade.
+          <strong className="font-mono text-[var(--cyber-yellow)]">SYS.NOTE //</strong> Todo{' '}
+          <strong className="text-[var(--text)]">domingo</strong> clique em{' '}
+          <strong className="text-[var(--text)]">FECHAR SEMANA</strong>: o que não foi concluído desliza para a semana seguinte e a fila futura se rebalanceia automaticamente — <strong className="text-[var(--text)]">zero débito</strong>.
         </div>
         <button
           type="button"
@@ -291,14 +492,21 @@ export function WeeklyPlanTab({
                           <Circle className="w-4 h-4 text-[var(--muted)] shrink-0 mt-0.5" />
                         )}
                         <div className="space-y-0.5 min-w-0">
-                          <div
-                            className={`text-xs sm:text-sm ${
-                              isDone
-                                ? 'line-through text-[var(--muted)]'
-                                : 'font-medium text-[var(--text)]'
-                            }`}
-                          >
-                            {t.title}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`text-xs sm:text-sm ${
+                                isDone
+                                  ? 'line-through text-[var(--muted)]'
+                                  : 'font-medium text-[var(--text)]'
+                              }`}
+                            >
+                              {t.title}
+                            </span>
+                            {t.deferredCount > 0 && (
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--cyber-yellow)]/50 bg-[var(--cyber-yellow)]/10 text-[var(--cyber-yellow)]">
+                                ADIADA · ORIG. SEM {t.baseWeek + 1}
+                              </span>
+                            )}
                           </div>
                           <div className="text-xs text-[var(--muted)]">
                             <span className="font-mono text-[11px] text-[var(--accent)]">DOD:</span>{' '}
@@ -355,7 +563,14 @@ export function WeeklyPlanTab({
             </section>
           );
         })}
+
+        {week.tasks.length === 0 && (
+          <div className="cyber-card p-6 text-center font-mono text-xs text-[var(--muted)]">
+            Nenhuma atividade pendente nesta semana. Todas as pendências já foram adiadas ou concluídas.
+          </div>
+        )}
       </div>
     </div>
   );
 }
+

@@ -11,6 +11,8 @@ export interface StudyProfileDoc {
   regime: RegimeMode;
   activeWeek: number;
   completedTasks: Record<string, boolean>;
+  taskWeekOverrides: Record<string, number>;
+  lastSundayRollover: string;
   taskTimers: Record<string, number>;
   activeTimerId: string;
   activeTimerStartedAt: string;
@@ -1414,6 +1416,196 @@ export const WORK_INCIDENTS = [
   },
 ];
 
+export interface ResolvedWeekTask extends WeekTask {
+  baseWeek: number;
+  effectiveWeek: number;
+  deferredCount: number;
+}
+
+export interface ResolvedWeekPlan {
+  index: number;
+  shortLabel: string;
+  title: string;
+  goal: string;
+  isExtended: boolean;
+  tasks: ResolvedWeekTask[];
+}
+
+export interface RolloverPreview {
+  fromWeek: number;
+  toWeek: number;
+  completedInWeek: ResolvedWeekTask[];
+  deferredFromWeek: ResolvedWeekTask[];
+  closedRecurring: ResolvedWeekTask[];
+  nextOverrides: Record<string, number>;
+  nextWeekTasks: ResolvedWeekTask[];
+  nextWeekTotalMins: number;
+  totalWeeksAfter: number;
+  budgetMins: number;
+}
+
+const MONTHS_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'] as const;
+
+export function getLocalDateKey(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function isRecurringQuizTask(task: WeekTask): boolean {
+  return task.cat === 'micro' && /question[aá]rio di[aá]rio/i.test(task.title);
+}
+
+function formatExtendedWeekRange(weekIndex: number): string {
+  // Week 6 (Sem 7) starts Monday 2027-02-01 (immediately after Sem 6: 18-31 Jan)
+  const extraOffset = Math.max(0, weekIndex - WEEKS.length);
+  const start = new Date(2027, 1, 1 + extraOffset * 7);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  const d1 = String(start.getDate()).padStart(2, '0');
+  const d2 = String(end.getDate()).padStart(2, '0');
+  const m1 = MONTHS_PT[start.getMonth()];
+  const m2 = MONTHS_PT[end.getMonth()];
+  return m1 === m2 ? `${d1}–${d2} ${m1}` : `${d1} ${m1}–${d2} ${m2}`;
+}
+
+export function buildDynamicWeeks(overrides: Record<string, number> = {}): ResolvedWeekPlan[] {
+  const flatTasks: ResolvedWeekTask[] = [];
+  let maxWeek = WEEKS.length - 1;
+
+  WEEKS.forEach((w, baseWeek) => {
+    w.tasks.forEach((t) => {
+      const rawOverride = overrides[t.id];
+      const effectiveWeek =
+        typeof rawOverride === 'number' && Number.isFinite(rawOverride)
+          ? Math.min(Math.max(Math.trunc(rawOverride), 0), 52)
+          : baseWeek;
+      if (effectiveWeek > maxWeek) maxWeek = effectiveWeek;
+      flatTasks.push({
+        ...t,
+        baseWeek,
+        effectiveWeek,
+        deferredCount: Math.max(0, effectiveWeek - baseWeek),
+      });
+    });
+  });
+
+  const result: ResolvedWeekPlan[] = [];
+  for (let i = 0; i <= maxWeek; i++) {
+    const tasks = flatTasks.filter((t) => t.effectiveWeek === i);
+    if (i < WEEKS.length) {
+      const base = WEEKS[i];
+      result.push({
+        index: i,
+        shortLabel: base.shortLabel,
+        title: base.title,
+        goal: base.goal,
+        isExtended: false,
+        tasks,
+      });
+    } else {
+      const range = formatExtendedWeekRange(i);
+      result.push({
+        index: i,
+        shortLabel: `Sem ${i + 1} (${range})`,
+        title: `Semana ${i + 1} (${range}) · Continuação da Fila (Sem Débito)`,
+        goal: 'Atividades adiadas nos fechamentos de domingo, rebalanceadas dentro do teto semanal sem acúmulo.',
+        isExtended: true,
+        tasks,
+      });
+    }
+  }
+  return result;
+}
+
+export function computeSundayRollover(
+  currentWeekIdx: number,
+  completedTasks: Record<string, boolean>,
+  currentOverrides: Record<string, number>,
+  regime: RegimeMode
+): RolloverPreview {
+  const weeks = buildDynamicWeeks(currentOverrides);
+  const safeFrom = Math.min(Math.max(currentWeekIdx, 0), weeks.length - 1);
+  const toWeek = Math.min(safeFrom + 1, 52);
+  const currentWeek = weeks[safeFrom];
+
+  const completedInWeek = currentWeek.tasks.filter((t) => !!completedTasks[t.id]);
+  const unfinishedInWeek = currentWeek.tasks.filter((t) => !completedTasks[t.id]);
+  const closedRecurring = unfinishedInWeek.filter((t) => isRecurringQuizTask(t));
+  const deferredFromWeek = unfinishedInWeek.filter((t) => !isRecurringQuizTask(t));
+
+  const budgetMins = regime === 'dificil' ? 120 : 210;
+
+  // Start clean from preserved assignments (completed tasks + tasks before currentWeek + recurring quiz tasks)
+  const nextOverrides: Record<string, number> = {};
+  const queueToPack: ResolvedWeekTask[] = [];
+
+  for (const w of weeks) {
+    for (const t of w.tasks) {
+      const isDone = !!completedTasks[t.id];
+      if (isDone || t.effectiveWeek < safeFrom || isRecurringQuizTask(t)) {
+        if (t.effectiveWeek !== t.baseWeek) {
+          nextOverrides[t.id] = t.effectiveWeek;
+        }
+      } else {
+        queueToPack.push(t);
+      }
+    }
+  }
+
+  // If nothing to defer from currentWeek, keep remaining weeks untouched and just advance
+  if (deferredFromWeek.length === 0) {
+    for (const t of queueToPack) {
+      if (t.effectiveWeek !== t.baseWeek) {
+        nextOverrides[t.id] = t.effectiveWeek;
+      }
+    }
+  } else {
+    // Re-pack unfinished sequential tasks starting at toWeek, preserving strict order & zero-debt budget
+    let targetWeek = toWeek;
+    let bucketMins = 0;
+    let bucketCount = 0;
+    let bucketPaperCount = 0;
+
+    for (const t of queueToPack) {
+      const exceedsBudget = bucketCount > 0 && bucketMins + t.mins > budgetMins;
+      const exceedsPaper = t.cat === 'paper' && bucketPaperCount >= 1;
+      if ((exceedsBudget || exceedsPaper) && targetWeek < 52) {
+        targetWeek += 1;
+        bucketMins = 0;
+        bucketCount = 0;
+        bucketPaperCount = 0;
+      }
+      if (targetWeek !== t.baseWeek) {
+        nextOverrides[t.id] = targetWeek;
+      }
+      bucketMins += t.mins;
+      bucketCount += 1;
+      if (t.cat === 'paper') bucketPaperCount += 1;
+    }
+  }
+
+  const nextWeeks = buildDynamicWeeks(nextOverrides);
+  const clampedTo = Math.min(toWeek, nextWeeks.length - 1);
+  const nextWeekTasks = nextWeeks[clampedTo]?.tasks ?? [];
+  const nextWeekTotalMins = nextWeekTasks
+    .filter((t) => !completedTasks[t.id] && !isRecurringQuizTask(t))
+    .reduce((acc, t) => acc + t.mins, 0);
+
+  return {
+    fromWeek: safeFrom,
+    toWeek: clampedTo,
+    completedInWeek,
+    deferredFromWeek,
+    closedRecurring,
+    nextOverrides,
+    nextWeekTasks,
+    nextWeekTotalMins,
+    totalWeeksAfter: nextWeeks.length,
+    budgetMins,
+  };
+}
+
 export function getCurrentQuizWeekKey(now: Date = new Date()): string {
   const local = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const day = local.getDay(); // 0=Sun..6=Sat
@@ -1446,6 +1638,8 @@ export function createInitialProfile(ownerId: string): StudyProfileDoc {
       w1d2: true,
       w1d3: true,
     },
+    taskWeekOverrides: {},
+    lastSundayRollover: '',
     taskTimers: {},
     activeTimerId: '',
     activeTimerStartedAt: '',
