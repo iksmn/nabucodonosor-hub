@@ -71,7 +71,7 @@ export function WeeklyPlanTab({
       week.goal,
       '',
     ];
-    (['sql', 'dev', 'micro'] as TaskCategory[]).forEach((ck) => {
+    (['sql', 'dev', 'micro', 'paper'] as TaskCategory[]).forEach((ck) => {
       const group = tasks.filter((t) => t.cat === ck);
       if (!group.length) return;
       lines.push(`### ${CAT_META[ck].label}`);
@@ -94,7 +94,7 @@ export function WeeklyPlanTab({
   };
 
   const catsToShow: TaskCategory[] =
-    catFilter === 'all' ? ['sql', 'dev', 'micro'] : [catFilter];
+    catFilter === 'all' ? ['sql', 'dev', 'micro', 'paper'] : [catFilter];
 
   return (
     <div className="space-y-5">
@@ -195,6 +195,7 @@ export function WeeklyPlanTab({
                 ['sql', 'SQL_CORE'],
                 ['dev', 'C#_LAB'],
                 ['micro', 'QUIZ_OPS'],
+                ['paper', 'PAPEL_1X'],
               ] as const
             ).map(([k, label]) => (
               <button

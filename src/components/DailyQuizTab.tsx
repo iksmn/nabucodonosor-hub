@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Award, CheckCircle2, Copy, HelpCircle, RotateCcw, XCircle } from 'lucide-react';
+import { Award, CalendarCheck2, CheckCircle2, Copy, HelpCircle, RotateCcw, XCircle } from 'lucide-react';
 import {
+  getCurrentQuizWeekKey,
   QUIZ_BANK,
   QUIZ_TRACKS,
   type QuizQuestion,
@@ -15,6 +16,8 @@ interface DailyQuizTabProps {
 interface SessionQuestion extends QuizQuestion {
   isReview: boolean;
 }
+
+const QUIZ_WEEK_SLOTS = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'] as const;
 
 function normCmd(s: string): string {
   return s.trim().replace(/\s+/g, ' ').toLowerCase();
@@ -70,6 +73,11 @@ export function DailyQuizTab({ profile, onUpdateProfile }: DailyQuizTabProps) {
   const [typedVal, setTypedVal] = useState('');
   const [leveledUp, setLeveledUp] = useState<string[]>([]);
   const [copyMsg, setCopyMsg] = useState('');
+
+  // Weekly 6-slot quota (Mon–Sat), resets cleanly every Monday with ZERO debt
+  const currentWeekKey = getCurrentQuizWeekKey();
+  const weekDone = profile.quizWeekKey === currentWeekKey ? Math.min(6, profile.quizWeekDone || 0) : 0;
+  const remainingSlots = Math.max(0, 6 - weekDone);
 
   const startNewSession = useCallback(
     (sizeOverride?: number) => {
@@ -138,6 +146,9 @@ export function DailyQuizTab({ profile, onUpdateProfile }: DailyQuizTabProps) {
     }
 
     const isLastQuestion = idx + 1 >= session.length;
+    const wkKey = getCurrentQuizWeekKey();
+    const baseWeekDone = profile.quizWeekKey === wkKey ? profile.quizWeekDone || 0 : 0;
+
     await onUpdateProfile({
       quizMastered: nextMastered,
       quizReviews: nextReviews,
@@ -145,13 +156,15 @@ export function DailyQuizTab({ profile, onUpdateProfile }: DailyQuizTabProps) {
       quizSessionsCount: isLastQuestion
         ? (profile.quizSessionsCount || 0) + 1
         : profile.quizSessionsCount || 0,
+      quizWeekKey: wkKey,
+      quizWeekDone: isLastQuestion ? Math.min(6, baseWeekDone + 1) : baseWeekDone,
     });
   };
 
   const handleCopySummary = async () => {
     const pct = Math.round((score / Math.max(session.length, 1)) * 100);
     const dkTxt = dontKnowCount > 0 ? ` (${dontKnowCount} "não sei")` : '';
-    const txt = `Sessão Questionário Diário (N0→N2): ${score}/${session.length} (${pct}%)${dkTxt}. Revisões pendentes: ${
+    const txt = `Sessão Questionário Diário (N0→N2): ${score}/${session.length} (${pct}%)${dkTxt} | Semana: ${weekDone}/6 (Seg–Sáb). Revisões pendentes: ${
       profile.quizReviews.join(', ') || 'nenhuma'
     }. Subiu de nível: ${leveledUp.join(', ') || 'nenhuma ainda'}.`;
     try {
@@ -203,6 +216,40 @@ export function DailyQuizTab({ profile, onUpdateProfile }: DailyQuizTabProps) {
           </div>
         </div>
 
+        {/* Cadência semanal: 6 questionários (Seg–Sáb) · sem débito */}
+        <div className="p-3 rounded border border-[var(--border)] bg-[var(--bg)]/85 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+            <div className="flex items-center gap-1.5 font-semibold text-[var(--text)]">
+              <CalendarCheck2 className="w-4 h-4 text-[var(--success)]" />
+              <span>CADÊNCIA SEMANAL (SEG → SÁB): {weekDone}/6</span>
+            </div>
+            <span className="text-[11px] text-[var(--muted)]">
+              {remainingSlots === 0
+                ? 'META 6/6 FECHADA · DOMINGO LIVRE'
+                : `${remainingSlots} restante(s) · não respondido rola p/ próx. semana sem débito`}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-6 gap-1.5 font-mono text-[11px]">
+            {QUIZ_WEEK_SLOTS.map((dayLabel, i) => {
+              const done = i < weekDone;
+              return (
+                <div
+                  key={dayLabel}
+                  className={`py-1.5 px-1 rounded border text-center font-semibold transition ${
+                    done
+                      ? 'border-[var(--success)] bg-[var(--success)]/15 text-[var(--success)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]'
+                  }`}
+                >
+                  <div>{dayLabel}</div>
+                  <div className="text-[10px] opacity-85">{done ? 'OK' : `Q${i + 1}`}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Badges das 8 trilhas */}
         <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--border)] font-mono text-xs">
           {QUIZ_TRACKS.map((t) => {
@@ -245,9 +292,15 @@ export function DailyQuizTab({ profile, onUpdateProfile }: DailyQuizTabProps) {
               {Math.round((score / Math.max(session.length, 1)) * 100)}%)
             </h3>
             <span className="font-mono text-xs px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--surface-alt)]">
-              RUNS: {profile.quizSessionsCount}
+              SEMANA: {weekDone}/6 · TOTAL: {profile.quizSessionsCount}
             </span>
           </div>
+
+          {weekDone >= 6 && (
+            <div className="p-3 rounded border border-[var(--success)]/50 bg-[var(--success)]/10 text-xs sm:text-sm font-mono text-[var(--success)]">
+              META SEMANAL 6/6 (SEG–SÁB) CONCLUÍDA! Domingo é descanso oficial — faça nova sessão apenas se quiser um extra opcional.
+            </div>
+          )}
 
           {leveledUp.length > 0 && (
             <div className="p-3 rounded border border-[var(--success)]/50 bg-[var(--success)]/10 text-sm flex items-center gap-2">
@@ -271,7 +324,7 @@ export function DailyQuizTab({ profile, onUpdateProfile }: DailyQuizTabProps) {
               className="cyber-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Nova Sessão</span>
+              <span>{weekDone >= 6 ? 'Treino Extra Opcional' : 'Próximo Questionário'}</span>
             </button>
             <button
               type="button"

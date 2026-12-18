@@ -94,6 +94,8 @@ function normalizeProfile(raw: Partial<StudyProfileDoc>, uid: string): StudyProf
     quizLevels: raw.quizLevels ?? base.quizLevels,
     quizReviews: raw.quizReviews ?? base.quizReviews,
     quizMastered: raw.quizMastered ?? base.quizMastered,
+    quizWeekKey: raw.quizWeekKey ?? base.quizWeekKey,
+    quizWeekDone: typeof raw.quizWeekDone === 'number' ? raw.quizWeekDone : 0,
     selfAssessmentScores: raw.selfAssessmentScores ?? base.selfAssessmentScores,
     selfAssessmentNotes: raw.selfAssessmentNotes ?? base.selfAssessmentNotes,
   };

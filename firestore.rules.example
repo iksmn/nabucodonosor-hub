@@ -103,14 +103,16 @@ service cloud.firestore {
           'ownerId', 'regime', 'activeWeek', 'completedTasks',
           'taskTimers', 'activeTimerId', 'activeTimerStartedAt',
           'quizSize', 'quizLevels', 'quizReviews', 'quizMastered',
-          'quizSessionsCount', 'selfAssessmentQuarter', 'selfAssessmentScores',
+          'quizSessionsCount', 'quizWeekKey', 'quizWeekDone',
+          'selfAssessmentQuarter', 'selfAssessmentScores',
           'selfAssessmentNotes', 'updatedAt'
         ])
         && hasOnlyAllowedFields(data, [
           'ownerId', 'regime', 'activeWeek', 'completedTasks',
           'taskTimers', 'activeTimerId', 'activeTimerStartedAt',
           'quizSize', 'quizLevels', 'quizReviews', 'quizMastered',
-          'quizSessionsCount', 'selfAssessmentQuarter', 'selfAssessmentScores',
+          'quizSessionsCount', 'quizWeekKey', 'quizWeekDone',
+          'selfAssessmentQuarter', 'selfAssessmentScores',
           'selfAssessmentNotes', 'updatedAt'
         ])
         && isNonEmptyString(data.ownerId, 128)
@@ -127,6 +129,8 @@ service cloud.firestore {
         && data.quizReviews.toSet().size() == data.quizReviews.size()
         && data.quizMastered is map && data.quizMastered.keys().size() <= 200
         && data.quizSessionsCount is int && data.quizSessionsCount >= 0 && data.quizSessionsCount <= 100000
+        && isBoundedString(data.quizWeekKey, 16)
+        && data.quizWeekDone is int && data.quizWeekDone >= 0 && data.quizWeekDone <= 6
         && isNonEmptyString(data.selfAssessmentQuarter, 20)
         && data.selfAssessmentScores is map && data.selfAssessmentScores.keys().size() <= 20
         && isBoundedString(data.selfAssessmentNotes, 2000)

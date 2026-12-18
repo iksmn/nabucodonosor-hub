@@ -1,5 +1,5 @@
 export type RegimeMode = 'normal' | 'dificil';
-export type TaskCategory = 'sql' | 'dev' | 'micro';
+export type TaskCategory = 'sql' | 'dev' | 'micro' | 'paper';
 export type QuadId = 'q1' | 'q2' | 'q3' | 'q4';
 export type AreaId = 'sql' | 'dotnet' | 'uniube' | 'base';
 export type LanguageCode = 'en' | 'it' | 'fr' | 'de' | 'es' | 'zh' | 'ru' | 'other';
@@ -19,6 +19,8 @@ export interface StudyProfileDoc {
   quizReviews: string[];
   quizMastered: Record<string, boolean>;
   quizSessionsCount: number;
+  quizWeekKey: string;
+  quizWeekDone: number;
   selfAssessmentQuarter: string;
   selfAssessmentScores: Record<string, number>;
   selfAssessmentNotes: string;
@@ -101,9 +103,14 @@ export const CAT_META: Record<TaskCategory, { label: string; badge: string; colo
     colorClass: 'bg-blue-500',
   },
   micro: {
-    label: '3. Micro-janelas & Revisão (Quiz N0→N2 + 4 Quadrantes)',
+    label: '3. Micro-janelas & Revisão (Quiz 6×/sem Seg–Sáb + 4 Quadrantes)',
     badge: 'Quiz & Gestão',
     colorClass: 'bg-emerald-500',
+  },
+  paper: {
+    label: '4. Papel & Caneta · Lógica, Algoritmos & Matemática (1×/sem · Zero LLM)',
+    badge: 'Papel (1×/sem)',
+    colorClass: 'bg-fuchsia-500',
   },
 };
 
@@ -111,7 +118,7 @@ export const WEEKS: WeekPlan[] = [
   {
     shortLabel: 'Sem 1 (16–20 Dez)',
     title: 'Semana 1 (16–20 Dez) · ObservatorioLab Missão 1 (101–121) + SQL Filtros Básicos',
-    goal: 'Meta: fechar Missão 1 (Arrays, List<Astro>, Lambdas) + aulas 11, 13, 14 (.csproj) + SELECT/WHERE/IS NULL no DBeaver + iniciar Quiz N0.',
+    goal: 'Meta: fechar Missão 1 (Arrays, List<Astro>, Lambdas) + aulas 11, 13, 14 (.csproj) + SELECT/WHERE/IS NULL no DBeaver + Quiz 6×/sem + 1 bloco no papel (Epp Cap. 1).',
     tasks: [
       {
         id: 'w1s1',
@@ -158,8 +165,8 @@ export const WEEKS: WeekPlan[] = [
         cat: 'micro',
         mins: 10,
         core: true,
-        title: 'Questionário Diário N0→N1 (6q/dia · 4–5 sessões na semana) usando "Não sei" sem chute',
-        dod: 'Manter histórico limpo nas 8 trilhas e evoluir com 0 pendências.',
+        title: 'Questionário Diário (até 6×/sem · Seg–Sáb, sem débito) usando "Não sei" sem chute',
+        dod: 'Avançar na fila semanal; o que sobrar rola limpo para a semana seguinte.',
       },
       {
         id: 'w1m2',
@@ -169,12 +176,20 @@ export const WEEKS: WeekPlan[] = [
         title: 'Revisar Matriz dos 4 Quadrantes no domingo e mover itens dominados',
         dod: 'Atualizar o que migrou de "Sei que não sei" → "Sei que sei".',
       },
+      {
+        id: 'w1p1',
+        cat: 'paper',
+        mins: 50,
+        core: false,
+        title: 'Papel (1×/sem · Zero LLM) — Susanna Epp, Cap. 1 (1.1–1.3): Variáveis, Conjuntos e Relações',
+        dod: '15m leitura + 25m resolver 4 exercícios à mão (conjuntos/funções) + 10m conferir no gabarito do livro.',
+      },
     ],
   },
   {
     shortLabel: 'Sem 2 (21–27 Dez)',
     title: 'Semana 2 (21–27 Dez) · ObservatorioLab Missão 2 (Herança 126–139) + SQL JOINs',
-    goal: 'Meta: dominar PK/FK e INNER JOIN vs LEFT JOIN no DBeaver + evoluir ObservatorioLab para abstract CorpoCeleste, Planeta, Estrela, sealed BuracoNegro e is/as.',
+    goal: 'Meta: dominar PK/FK e INNER JOIN vs LEFT JOIN no DBeaver + evoluir ObservatorioLab para abstract CorpoCeleste, Planeta, Estrela, sealed BuracoNegro + 1 bloco no papel (Epp Cap. 2).',
     tasks: [
       {
         id: 'w2s1',
@@ -229,15 +244,23 @@ export const WEEKS: WeekPlan[] = [
         cat: 'micro',
         mins: 10,
         core: true,
-        title: 'Questionário Diário N0→N1 (6q/dia): consolidar C# N0 e avançar em SQL N1',
-        dod: 'Subir C# para N1 com >=80% e 0 pendências.',
+        title: 'Questionário Diário (até 6×/sem · Seg–Sáb): consolidar N1 em SQL/C# e destravar .NET',
+        dod: 'Zerar pendências da fila sem acumular débito semanal.',
+      },
+      {
+        id: 'w2p1',
+        cat: 'paper',
+        mins: 50,
+        core: false,
+        title: 'Papel (1×/sem · Zero LLM) — Susanna Epp, Cap. 2 (2.1–2.2): Lógica Proposicional, Tabelas-Verdade e De Morgan',
+        dod: 'Montar 4 tabelas-verdade e 2 equivalências de De Morgan à mão (base da DP de Mat. Discreta e WHERE/if).',
       },
     ],
   },
   {
     shortLabel: 'Sem 3 (28 Dez–03 Jan)',
     title: 'Semana 3 (28 Dez–03 Jan) · ObservatorioLab Missões 3–4 (POO 140–147) + GROUP BY/HAVING',
-    goal: 'Meta: fechar 100% da Seção 6 (POO) da Udemy (Interfaces, Composição, Polimorfismo) no ObservatorioLab + dominar GROUP BY vs HAVING no SQL.',
+    goal: 'Meta: fechar 100% da Seção 6 (POO) da Udemy no ObservatorioLab + dominar GROUP BY vs HAVING + 1 bloco no papel (Grokking Algorithms Caps. 1–2).',
     tasks: [
       {
         id: 'w3s1',
@@ -292,15 +315,23 @@ export const WEEKS: WeekPlan[] = [
         cat: 'micro',
         mins: 10,
         core: true,
-        title: 'Questionário Diário N0→N1 (6q/dia) + atualizar Matriz dos 4 Quadrantes',
+        title: 'Questionário Diário (até 6×/sem · Seg–Sáb) + atualizar Matriz dos 4 Quadrantes',
         dod: 'Mover JOIN, GROUP BY e POO para "Sei que sei".',
+      },
+      {
+        id: 'w3p1',
+        cat: 'paper',
+        mins: 50,
+        core: false,
+        title: 'Papel (1×/sem · Zero LLM) — Grokking Algorithms, Caps. 1–2: Busca Binária, Big-O e Array vs Lista Encadeada',
+        dod: 'Fazer teste de mesa da busca binária em vetor de 16 itens e desenhar inserção em memória contígua vs ponteiros.',
       },
     ],
   },
   {
     shortLabel: 'Sem 4 (04–10 Jan)',
     title: 'Semana 4 (04–10 Jan) · Dictionary + Exceções + 1º xUnit no ObservatorioLab + DML/TRAN',
-    goal: 'Meta: praticar UPDATE/DELETE seguros com BEGIN TRAN + adicionar Dictionary, Exceções personalizadas e testes xUnit ao ObservatorioLab.',
+    goal: 'Meta: praticar UPDATE/DELETE seguros com BEGIN TRAN + adicionar Dictionary, Exceções e xUnit ao ObservatorioLab + 1 bloco no papel (Grokking Algorithms Caps. 3–4).',
     tasks: [
       {
         id: 'w4s1',
@@ -347,15 +378,23 @@ export const WEEKS: WeekPlan[] = [
         cat: 'micro',
         mins: 10,
         core: true,
-        title: 'Questionário Diário N0→N1 (6q/dia) + revisão dos 4 Quadrantes',
+        title: 'Questionário Diário (até 6×/sem · Seg–Sáb) + revisão dos 4 Quadrantes',
         dod: 'Consolidar N1 em SQL, C# e .NET.',
+      },
+      {
+        id: 'w4p1',
+        cat: 'paper',
+        mins: 50,
+        core: false,
+        title: 'Papel (1×/sem · Zero LLM) — Grokking Algorithms, Caps. 3–4: Recursão, Call Stack e Quicksort',
+        dod: 'Desenhar a pilha de chamadas (frames) para fatorial(4) e simular 1 partição do Quicksort à mão em 6 números.',
       },
     ],
   },
   {
     shortLabel: 'Sem 5 (11–17 Jan)',
     title: 'Semana 5 (11–17 Jan) · LINQ + JSON (Udemy) + Anatomia ASP.NET Core + CTEs',
-    goal: 'Meta: dominar LINQ básico (189–194) + JSON/using + rastrear 1 endpoint real do ASP.NET Core no trabalho + subconsultas/CTEs no SQL.',
+    goal: 'Meta: dominar LINQ básico (189–194) + JSON/using + rastrear 1 endpoint real do ASP.NET Core + CTEs no SQL + 1 bloco no papel (Grokking Data Structures).',
     tasks: [
       {
         id: 'w5s1',
@@ -402,15 +441,23 @@ export const WEEKS: WeekPlan[] = [
         cat: 'micro',
         mins: 10,
         core: true,
-        title: 'Questionário Diário N0→N1 (6q/dia): reforçar Backend HTTP e .NET DI',
+        title: 'Questionário Diário (até 6×/sem · Seg–Sáb): reforçar Backend HTTP e .NET DI',
         dod: 'Destravar N1 em Backend e .NET.',
+      },
+      {
+        id: 'w5p1',
+        cat: 'paper',
+        mins: 50,
+        core: false,
+        title: 'Papel (1×/sem · Zero LLM) — Grokking Data Structures (La Rocca): Arrays Dinâmicos, Pilha, Fila e Hash Table',
+        dod: 'Desenhar no caderno o redimensionamento de um array dinâmico e colisões em Hash Table (encadeamento) ligando a List<T>/Dictionary.',
       },
     ],
   },
   {
     shortLabel: 'Sem 6 (18–31 Jan)',
     title: 'Semana 6 (18–31 Jan · 2 semanas flexíveis) · ObservatorioLab Web API + Async + Transição Uniube',
-    goal: 'Meta: transformar ObservatorioLab numa mini Web API ASP.NET Core com Interface/DI + Async essencial + preparar agenda de Fev/2027 (BD II + Eletrônica Analógica I).',
+    goal: 'Meta: transformar ObservatorioLab numa mini Web API ASP.NET Core com Interface/DI + Async + preparar Fev/2027 (BD II + Eletrônica Analógica I) + 1 bloco no papel (Sinais e Sistemas).',
     tasks: [
       {
         id: 'w6s1',
@@ -459,6 +506,14 @@ export const WEEKS: WeekPlan[] = [
         core: true,
         title: 'Montar plano de Fevereiro/2027 acoplando Uniube (BD II + Eletrônica Analógica I)',
         dod: 'Faculdade assume bloco de PC; trabalho + Quiz mantêm .NET vivo.',
+      },
+      {
+        id: 'w6p1',
+        cat: 'paper',
+        mins: 50,
+        core: false,
+        title: 'Papel (1×/sem · Zero LLM) — Sinais e Sistemas Lineares (Cap. 1): Sinais Contínuos/Discretos, Deslocamento e Escalonamento',
+        dod: 'Esboçar 4 gráficos à mão: x(t), x(t-2), x(2t) e degrau unitário u(t) (aquecimento para Eletrônica Analógica I).',
       },
     ],
   },
@@ -1359,6 +1414,17 @@ export const WORK_INCIDENTS = [
   },
 ];
 
+export function getCurrentQuizWeekKey(now: Date = new Date()): string {
+  const local = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = local.getDay(); // 0=Sun..6=Sat
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  local.setDate(local.getDate() + diffToMon);
+  const y = local.getFullYear();
+  const m = String(local.getMonth() + 1).padStart(2, '0');
+  const d = String(local.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function formatTimerSeconds(totalSec: number): string {
   const safe = Math.max(0, Math.floor(totalSec));
   const h = Math.floor(safe / 3600);
@@ -1408,6 +1474,8 @@ export function createInitialProfile(ownerId: string): StudyProfileDoc {
       cs0_5: true,
     },
     quizSessionsCount: 4,
+    quizWeekKey: getCurrentQuizWeekKey(),
+    quizWeekDone: 4,
     selfAssessmentQuarter: '2026-Q4',
     selfAssessmentScores: scores,
     selfAssessmentNotes:
