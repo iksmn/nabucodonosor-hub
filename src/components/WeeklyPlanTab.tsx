@@ -31,6 +31,7 @@ interface WeeklyPlanTabProps {
   onToggleTimer: (activityId: string) => Promise<void>;
   onGoToLanguages: () => void;
   onCreateCardForTask?: (task: ResolvedWeekTask) => void;
+  onSyncQuadrantsFromMd?: (md: string) => Promise<{ moved: number; created: number }>;
 }
 
 function fmtMins(m: number): string {
@@ -47,6 +48,7 @@ export function WeeklyPlanTab({
   onToggleTimer,
   onGoToLanguages,
   onCreateCardForTask,
+  onSyncQuadrantsFromMd,
 }: WeeklyPlanTabProps) {
   const [catFilter, setCatFilter] = useState<'all' | TaskCategory>('all');
   const [copiedMsg, setCopiedMsg] = useState('');
@@ -154,10 +156,18 @@ export function WeeklyPlanTab({
       });
       lines.push('');
     });
+    const md = lines.join('\n');
     try {
-      await navigator.clipboard.writeText(lines.join('\n'));
-      setCopiedMsg('COPIED_MD');
-      setTimeout(() => setCopiedMsg(''), 2000);
+      await navigator.clipboard.writeText(md);
+      let syncNote = '';
+      if (onSyncQuadrantsFromMd) {
+        const res = await onSyncQuadrantsFromMd(md);
+        if (res.moved > 0 || res.created > 0) {
+          syncNote = ` · 4Q +${res.moved}→Q3/+${res.created}`;
+        }
+      }
+      setCopiedMsg(`COPIED_MD${syncNote}`);
+      setTimeout(() => setCopiedMsg(''), 3000);
     } catch {
       setCopiedMsg('COPY_ERR');
     }

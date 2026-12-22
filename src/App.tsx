@@ -78,6 +78,7 @@ import { QuadrantsTab } from './components/QuadrantsTab';
 import { UdemyCareerTab } from './components/UdemyCareerTab';
 import { LanguagesTab } from './components/LanguagesTab';
 import { TelemetryTab } from './components/TelemetryTab';
+import { planQuadrantSync } from './utils/quadrantSync';
 
 type TabId = 'weekly' | 'quiz' | 'cards' | 'quadrants' | 'career' | 'languages' | 'telemetry';
 
@@ -493,6 +494,49 @@ export function App() {
       }
     },
     [ensureAuthenticated]
+  );
+
+  const handleApplyExportMdToQuadrants = useCallback(
+    async (md: string): Promise<{ moved: number; created: number }> => {
+      const activeUser = await ensureAuthenticated();
+      if (!activeUser) return { moved: 0, created: 0 };
+      const actions = planQuadrantSync(md, quadrants).filter((a) => a.kind !== 'noop');
+      if (actions.length === 0) return { moved: 0, created: 0 };
+
+      const nowIso = new Date().toISOString();
+      const batch = writeBatch(db);
+      let moved = 0;
+      let created = 0;
+
+      for (const act of actions) {
+        if (act.kind === 'move' && act.existingId) {
+          batch.update(doc(db, 'quadrantItems', act.existingId), {
+            quad: act.targetQuad,
+            updatedAt: nowIso,
+          });
+          moved += 1;
+        } else if (act.kind === 'create') {
+          batch.set(doc(collection(db, 'quadrantItems')), {
+            ownerId: activeUser.uid,
+            title: act.title.slice(0, 200),
+            area: act.area,
+            quad: act.targetQuad,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          });
+          created += 1;
+        }
+      }
+
+      try {
+        await batch.commit();
+        return { moved, created };
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, 'quadrantItems');
+        return { moved: 0, created: 0 };
+      }
+    },
+    [ensureAuthenticated, quadrants]
   );
 
   const handleToggleAnki = useCallback(
@@ -1038,6 +1082,7 @@ export function App() {
             onToggleTimer={handleToggleTimer}
             onGoToLanguages={() => setActiveTab('languages')}
             onCreateCardForTask={handleCreateCardFromTask}
+            onSyncQuadrantsFromMd={handleApplyExportMdToQuadrants}
           />
         )}
         {activeTab === 'quiz' && (
@@ -1060,6 +1105,7 @@ export function App() {
             onAddItem={handleAddQuadrant}
             onMoveItem={handleMoveQuadrant}
             onDeleteItem={handleDeleteQuadrant}
+            onApplyExportMd={handleApplyExportMdToQuadrants}
           />
         )}
         {activeTab === 'career' && (
