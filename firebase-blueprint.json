@@ -110,6 +110,32 @@
         "createdAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["ownerId", "date", "provider", "topic", "inputTokens", "outputTokens", "notes", "createdAt"]
+    },
+    "StudyCard": {
+      "title": "StudyCard",
+      "description": "Anki-compatible spaced-repetition flashcard generated from studied topics and completed activities",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "cardKey": { "type": "string", "maxLength": 64 },
+        "topic": { "type": "string", "pattern": "^(SQL Server|C# / \\.NET|Docker & DBeaver|Linux & Git|Backend & HTTP|Arq\\. & Eng\\. Soft\\.)$" },
+        "source": { "type": "string", "maxLength": 80 },
+        "front": { "type": "string", "maxLength": 600 },
+        "back": { "type": "string", "maxLength": 1200 },
+        "tags": { "type": "string", "maxLength": 200 },
+        "dueAt": { "type": "string", "maxLength": 32 },
+        "intervalDays": { "type": "integer" },
+        "ease": { "type": "number" },
+        "reps": { "type": "integer" },
+        "lapses": { "type": "integer" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId", "cardKey", "topic", "source", "front", "back",
+        "tags", "dueAt", "intervalDays", "ease", "reps", "lapses",
+        "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -132,6 +158,10 @@
     "/tokenLogs/{logId}": {
       "schema": "TokenLog",
       "description": "User-owned LLM token usage records"
+    },
+    "/studyCards/{cardId}": {
+      "schema": "StudyCard",
+      "description": "User-owned Anki-compatible spaced-repetition flashcards"
     }
   }
 }

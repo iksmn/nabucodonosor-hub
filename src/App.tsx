@@ -24,6 +24,7 @@ import {
   ExternalLink,
   Globe2,
   Grid2x2,
+  Layers,
   LogIn,
   LogOut,
   Moon,
@@ -55,20 +56,30 @@ import {
   type LanguageScheduleDoc,
   type QuadId,
   type QuadrantItemDoc,
+  type ResolvedWeekTask,
   type StudyProfileDoc,
   type TokenLogDoc,
   type TokenProvider,
 } from './data/studyData';
+import {
+  computeNextCardState,
+  createInitialStudyCards,
+  todayDateKey,
+  type CardRating,
+  type CardTopic,
+  type StudyCardDoc,
+} from './data/studyCards';
 import { MatrixRain } from './components/MatrixRain';
 import { WorldClockTicker } from './components/WorldClockTicker';
 import { WeeklyPlanTab } from './components/WeeklyPlanTab';
 import { DailyQuizTab } from './components/DailyQuizTab';
+import { FlashcardsTab, type CardDraft } from './components/FlashcardsTab';
 import { QuadrantsTab } from './components/QuadrantsTab';
 import { UdemyCareerTab } from './components/UdemyCareerTab';
 import { LanguagesTab } from './components/LanguagesTab';
 import { TelemetryTab } from './components/TelemetryTab';
 
-type TabId = 'weekly' | 'quiz' | 'quadrants' | 'career' | 'languages' | 'telemetry';
+type TabId = 'weekly' | 'quiz' | 'cards' | 'quadrants' | 'career' | 'languages' | 'telemetry';
 
 const PREVIEW_OWNER = 'preview';
 const ALLOWED_EMAIL = (import.meta.env.VITE_ALLOWED_EMAIL || '').trim().toLowerCase();
@@ -119,6 +130,8 @@ export function App() {
   const [languageSchedules, setLanguageSchedules] = useState<LanguageScheduleDoc[]>([]);
   const [ankiLogs, setAnkiLogs] = useState<AnkiLogDoc[]>([]);
   const [tokenLogs, setTokenLogs] = useState<TokenLogDoc[]>([]);
+  const [studyCards, setStudyCards] = useState<StudyCardDoc[]>([]);
+  const [cardDraftSeed, setCardDraftSeed] = useState<CardDraft | null>(null);
 
   useEffect(() => {
     normalizeLocalhostGuard();
@@ -154,9 +167,10 @@ export function App() {
       needProfile: boolean,
       needQuads: boolean,
       needLangs: boolean,
-      needTokens: boolean
+      needTokens: boolean,
+      needCards = false
     ) => {
-      if (!needProfile && !needQuads && !needLangs && !needTokens) return;
+      if (!needProfile && !needQuads && !needLangs && !needTokens && !needCards) return;
       try {
         const batch = writeBatch(db);
         if (needProfile) {
@@ -175,6 +189,11 @@ export function App() {
         if (needTokens) {
           for (const log of createInitialTokenLogs(uid)) {
             batch.set(doc(collection(db, 'tokenLogs')), log);
+          }
+        }
+        if (needCards) {
+          for (const card of createInitialStudyCards(uid)) {
+            batch.set(doc(collection(db, 'studyCards')), card);
           }
         }
         await batch.commit();
@@ -205,6 +224,7 @@ export function App() {
         setLanguageSchedules([]);
         setAnkiLogs([]);
         setTokenLogs([]);
+        setStudyCards([]);
         return;
       }
 
@@ -213,6 +233,7 @@ export function App() {
       let seededQuads = false;
       let seededLangs = false;
       let seededTokens = false;
+      let seededCards = false;
 
       const profileRef = doc(db, 'studyProfiles', u.uid);
       unsubs.push(
@@ -323,6 +344,30 @@ export function App() {
             setTokenLogs(docs);
           },
           (err) => handleFirestoreError(err, OperationType.LIST, 'tokenLogs')
+        )
+      );
+
+      const qCards = query(
+        collection(db, 'studyCards'),
+        where('ownerId', '==', u.uid)
+      );
+      unsubs.push(
+        onSnapshot(
+          qCards,
+          (snap) => {
+            if (snap.empty && !seededCards) {
+              seededCards = true;
+              seedIfEmpty(u.uid, false, false, false, false, true).catch(() => {});
+              return;
+            }
+            const docs: StudyCardDoc[] = snap.docs.map((d) => ({
+              ...(d.data() as Omit<StudyCardDoc, 'id'>),
+              id: d.id,
+            }));
+            docs.sort((a, b) => a.topic.localeCompare(b.topic) || a.cardKey.localeCompare(b.cardKey));
+            setStudyCards(docs);
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'studyCards')
         )
       );
     });
@@ -576,6 +621,106 @@ export function App() {
     [ensureAuthenticated]
   );
 
+  const handleReviewCard = useCallback(
+    async (card: StudyCardDoc, rating: CardRating) => {
+      const activeUser = await ensureAuthenticated();
+      if (!activeUser) return;
+      const next = computeNextCardState(card, rating);
+      try {
+        await updateDoc(doc(db, 'studyCards', card.id), {
+          dueAt: next.dueAt,
+          intervalDays: next.intervalDays,
+          ease: next.ease,
+          reps: next.reps,
+          lapses: next.lapses,
+          updatedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `studyCards/${card.id}`);
+      }
+    },
+    [ensureAuthenticated]
+  );
+
+  const handleAddCard = useCallback(
+    async (draft: CardDraft & { cardKey: string }) => {
+      const activeUser = await ensureAuthenticated();
+      if (!activeUser) return;
+      const nowIso = new Date().toISOString();
+      try {
+        await addDoc(collection(db, 'studyCards'), {
+          ownerId: activeUser.uid,
+          cardKey: draft.cardKey.slice(0, 64),
+          topic: draft.topic,
+          source: draft.source.slice(0, 80),
+          front: draft.front.slice(0, 600),
+          back: draft.back.slice(0, 1200),
+          tags: draft.tags.slice(0, 200),
+          dueAt: todayDateKey(),
+          intervalDays: 0,
+          ease: 2.5,
+          reps: 0,
+          lapses: 0,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, 'studyCards');
+      }
+    },
+    [ensureAuthenticated]
+  );
+
+  const handleResetCard = useCallback(
+    async (card: StudyCardDoc) => {
+      const activeUser = await ensureAuthenticated();
+      if (!activeUser) return;
+      try {
+        await updateDoc(doc(db, 'studyCards', card.id), {
+          dueAt: todayDateKey(),
+          intervalDays: 0,
+          ease: 2.5,
+          reps: 0,
+          lapses: 0,
+          updatedAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `studyCards/${card.id}`);
+      }
+    },
+    [ensureAuthenticated]
+  );
+
+  const handleDeleteCard = useCallback(
+    async (id: string) => {
+      const activeUser = await ensureAuthenticated();
+      if (!activeUser) return;
+      try {
+        await deleteDoc(doc(db, 'studyCards', id));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `studyCards/${id}`);
+      }
+    },
+    [ensureAuthenticated]
+  );
+
+  const handleCreateCardFromTask = useCallback((task: ResolvedWeekTask) => {
+    const topic: CardTopic =
+      task.cat === 'sql'
+        ? 'SQL Server'
+        : task.cat === 'dev'
+        ? 'C# / .NET'
+        : 'Arq. & Eng. Soft.';
+    setCardDraftSeed({
+      topic,
+      source: `Sem ${task.baseWeek + 1} · Concluída`,
+      front: `O que foi consolidado em: ${task.title.slice(0, 400)}?`,
+      back: `${task.dod.slice(0, 900)}`,
+      tags: `${task.cat} sem_${task.baseWeek + 1} concluida`,
+    });
+    setActiveTab('cards');
+  }, []);
+
   const dynamicWeeks = useMemo(
     () => buildDynamicWeeks(profile.taskWeekOverrides),
     [profile.taskWeekOverrides]
@@ -589,6 +734,7 @@ export function App() {
     ).join(' | ');
     const langDone = languageSchedules.filter((s) => s.status === 'done').length;
     const totalTracked = Object.values(liveElapsedMap).reduce((a, b) => a + b, 0);
+    const dueCardsCount = studyCards.filter((c) => c.dueAt <= todayDateKey()).length;
     const rolloverTag = profile.lastSundayRollover
       ? ` | último fechamento dom: ${profile.lastSundayRollover}`
       : '';
@@ -596,6 +742,7 @@ export function App() {
       `Resumo NABUCODONOSOR — ${new Date().toLocaleDateString('pt-BR')}`,
       `- Semana ativa: ${w.shortLabel} (${doneCount}/${w.tasks.length} tarefas técnicas, modo ${profile.regime}, tempo cronometrado: ${formatTimerSeconds(totalTracked)}${rolloverTag})`,
       `- Quiz Diário: ${levelsText} | Pendências: ${profile.quizReviews.length}`,
+      `- Cartões Anki: ${studyCards.length} no deck (${dueCardsCount} para revisar hoje)`,
       `- 4 Quadrantes: ${quadrants.filter((q) => q.quad === 'q3').length} em "Sei que sei", ${quadrants.filter((q) => q.quad === 'q2').length} em foco`,
       `- Idiomas (7 ilhas): ${langDone}/${languageSchedules.length} aulas concluídas`,
     ].join('\n');
@@ -608,14 +755,15 @@ export function App() {
     }
   };
 
-  // Menu order: Idiomas positioned AFTER Udemy, followed by Telemetria & Quota
+  // Menu order: Cartões after Quiz Diário; Idiomas kept right AFTER Udemy, followed by Telemetria & Quota
   const tabs: { id: TabId; code: string; label: string; icon: typeof CalendarCheck2 }[] = [
     { id: 'weekly', code: '01', label: 'Plano Semanal', icon: CalendarCheck2 },
     { id: 'quiz', code: '02', label: 'Quiz Diário', icon: BrainCircuit },
-    { id: 'quadrants', code: '03', label: 'Matriz 4Q', icon: Grid2x2 },
-    { id: 'career', code: '04', label: 'Udemy & Carreira', icon: BookMarked },
-    { id: 'languages', code: '05', label: 'Idiomas (Lazer)', icon: Globe2 },
-    { id: 'telemetry', code: '06', label: 'Telemetria & Quota', icon: Activity },
+    { id: 'cards', code: '03', label: 'Cartões (Anki)', icon: Layers },
+    { id: 'quadrants', code: '04', label: 'Matriz 4Q', icon: Grid2x2 },
+    { id: 'career', code: '05', label: 'Udemy & Carreira', icon: BookMarked },
+    { id: 'languages', code: '06', label: 'Idiomas (Lazer)', icon: Globe2 },
+    { id: 'telemetry', code: '07', label: 'Telemetria & Quota', icon: Activity },
   ];
 
   const isAuthorized = isAllowedUser(user);
@@ -889,10 +1037,22 @@ export function App() {
             onUpdateProfile={handleUpdateProfile}
             onToggleTimer={handleToggleTimer}
             onGoToLanguages={() => setActiveTab('languages')}
+            onCreateCardForTask={handleCreateCardFromTask}
           />
         )}
         {activeTab === 'quiz' && (
           <DailyQuizTab profile={profile} onUpdateProfile={handleUpdateProfile} />
+        )}
+        {activeTab === 'cards' && (
+          <FlashcardsTab
+            cards={studyCards}
+            draftSeed={cardDraftSeed}
+            onClearDraftSeed={() => setCardDraftSeed(null)}
+            onReviewCard={handleReviewCard}
+            onAddCard={handleAddCard}
+            onResetCard={handleResetCard}
+            onDeleteCard={handleDeleteCard}
+          />
         )}
         {activeTab === 'quadrants' && (
           <QuadrantsTab
@@ -927,6 +1087,7 @@ export function App() {
             languageSchedules={languageSchedules}
             ankiLogs={ankiLogs}
             tokenLogs={tokenLogs}
+            studyCards={studyCards}
             liveElapsedMap={liveElapsedMap}
             onAddTokenLog={handleAddTokenLog}
             onDeleteTokenLog={handleDeleteTokenLog}

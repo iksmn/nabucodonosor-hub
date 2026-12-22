@@ -6,6 +6,7 @@ import {
   Circle,
   Clock,
   Copy,
+  Layers,
   Pause,
   Play,
   RotateCcw,
@@ -18,6 +19,7 @@ import {
   formatTimerSeconds,
   getLocalDateKey,
   type RegimeMode,
+  type ResolvedWeekTask,
   type StudyProfileDoc,
   type TaskCategory,
 } from '../data/studyData';
@@ -28,6 +30,7 @@ interface WeeklyPlanTabProps {
   onUpdateProfile: (patch: Partial<StudyProfileDoc>) => Promise<void>;
   onToggleTimer: (activityId: string) => Promise<void>;
   onGoToLanguages: () => void;
+  onCreateCardForTask?: (task: ResolvedWeekTask) => void;
 }
 
 function fmtMins(m: number): string {
@@ -43,6 +46,7 @@ export function WeeklyPlanTab({
   onUpdateProfile,
   onToggleTimer,
   onGoToLanguages,
+  onCreateCardForTask,
 }: WeeklyPlanTabProps) {
   const [catFilter, setCatFilter] = useState<'all' | TaskCategory>('all');
   const [copiedMsg, setCopiedMsg] = useState('');
@@ -437,7 +441,7 @@ export function WeeklyPlanTab({
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[var(--leisure)]/50 bg-[var(--leisure)]/10 text-[var(--leisure)] font-mono font-semibold whitespace-nowrap cursor-pointer hover:bg-[var(--leisure)]/20 transition self-start sm:self-auto"
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span>05 // IDIOMAS (7 ILHAS)</span>
+          <span>06 // IDIOMAS (7 ILHAS)</span>
         </button>
       </div>
 
@@ -551,6 +555,18 @@ export function WeeklyPlanTab({
                             </>
                           )}
                         </button>
+
+                        {isDone && onCreateCardForTask && (
+                          <button
+                            type="button"
+                            onClick={() => onCreateCardForTask(t)}
+                            title="Criar cartão Anki desta atividade concluída"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--success)]/50 bg-[var(--success)]/10 text-[var(--success)] hover:bg-[var(--success)]/20 font-semibold cursor-pointer transition"
+                          >
+                            <Layers className="w-3.5 h-3.5" />
+                            <span>+CARD</span>
+                          </button>
+                        )}
 
                         <span className="px-2 py-1 rounded border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--muted)]">
                           ~{t.mins}m

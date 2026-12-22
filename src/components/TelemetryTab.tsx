@@ -11,6 +11,7 @@ import {
   type TokenLogDoc,
   type TokenProvider,
 } from '../data/studyData';
+import type { StudyCardDoc } from '../data/studyCards';
 
 interface TelemetryTabProps {
   profile: StudyProfileDoc;
@@ -18,6 +19,7 @@ interface TelemetryTabProps {
   languageSchedules: LanguageScheduleDoc[];
   ankiLogs: AnkiLogDoc[];
   tokenLogs: TokenLogDoc[];
+  studyCards: StudyCardDoc[];
   liveElapsedMap: Record<string, number>;
   onAddTokenLog: (entry: {
     date: string;
@@ -84,6 +86,7 @@ export function TelemetryTab({
   languageSchedules,
   ankiLogs,
   tokenLogs,
+  studyCards,
   liveElapsedMap,
   onAddTokenLog,
   onDeleteTokenLog,
@@ -96,7 +99,7 @@ export function TelemetryTab({
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Real storage calculation across all 5 synced Firestore collections
+  // Real storage calculation across all 6 synced Firestore collections
   const collections = [
     { name: 'studyProfiles', count: 1, bytes: estimateBytes(profile) + 64 },
     {
@@ -118,6 +121,11 @@ export function TelemetryTab({
       name: 'tokenLogs',
       count: tokenLogs.length,
       bytes: tokenLogs.reduce((acc, d) => acc + estimateBytes(d) + 48, 0),
+    },
+    {
+      name: 'studyCards',
+      count: studyCards.length,
+      bytes: studyCards.reduce((acc, d) => acc + estimateBytes(d) + 48, 0),
     },
   ];
 
