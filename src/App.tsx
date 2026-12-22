@@ -657,9 +657,9 @@ export function App() {
             <div className="space-y-2">
               <div className="flex items-center gap-2.5">
                 <img
-                  src="/favicon.svg"
-                  alt="NABUCODONOSOR Matrix Icon"
-                  className="w-10 h-10 rounded-lg shrink-0 drop-shadow-[0_0_10px_rgba(0,255,65,0.45)]"
+                  src="/favicon.svg?v=99"
+                  alt="Matrix 1999 CRT Icon"
+                  className="w-10 h-10 rounded-[2px] border border-emerald-500/35 shrink-0"
                 />
                 <div>
                   <h1 className="text-xl font-bold uppercase tracking-wider cyber-glow-text">
@@ -775,9 +775,9 @@ export function App() {
           <div className="space-y-0.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <img
-                src="/favicon.svg"
-                alt="NABUCODONOSOR Matrix Icon"
-                className="w-7 h-7 rounded-md shrink-0 drop-shadow-[0_0_8px_rgba(0,255,65,0.4)]"
+                src="/favicon.svg?v=99"
+                alt="Matrix 1999 CRT Icon"
+                className="w-7 h-7 rounded-[2px] border border-emerald-500/35 shrink-0"
               />
               <h1 className="text-base sm:text-lg font-bold uppercase tracking-wider cyber-glow-text">
                 NABUCODONOSOR <span className="text-[var(--cyber-yellow)]">//</span> HUB
