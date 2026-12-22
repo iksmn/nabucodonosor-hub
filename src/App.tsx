@@ -24,14 +24,12 @@ import {
   ExternalLink,
   Globe2,
   Grid2x2,
-  Lock,
   LogIn,
   LogOut,
   Moon,
   Pause,
   ShieldAlert,
   Sun,
-  Terminal,
 } from 'lucide-react';
 import {
   auth,
@@ -658,9 +656,11 @@ export function App() {
 
             <div className="space-y-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded border border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center shrink-0">
-                  <Lock className="w-5 h-5" />
-                </div>
+                <img
+                  src="/favicon.svg"
+                  alt="NABUCODONOSOR Matrix Icon"
+                  className="w-10 h-10 rounded-lg shrink-0 drop-shadow-[0_0_10px_rgba(0,255,65,0.45)]"
+                />
                 <div>
                   <h1 className="text-xl font-bold uppercase tracking-wider cyber-glow-text">
                     NABUCODONOSOR
@@ -774,7 +774,11 @@ export function App() {
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <Terminal className="w-5 h-5 text-[var(--accent)] shrink-0" />
+              <img
+                src="/favicon.svg"
+                alt="NABUCODONOSOR Matrix Icon"
+                className="w-7 h-7 rounded-md shrink-0 drop-shadow-[0_0_8px_rgba(0,255,65,0.4)]"
+              />
               <h1 className="text-base sm:text-lg font-bold uppercase tracking-wider cyber-glow-text">
                 NABUCODONOSOR <span className="text-[var(--cyber-yellow)]">//</span> HUB
               </h1>
