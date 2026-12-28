@@ -136,7 +136,10 @@ export function WeeklyPlanTab({
   };
 
   const handleCopyMarkdown = async () => {
-    const tasks = regime === 'dificil' ? week.tasks.filter((t) => t.core) : week.tasks;
+    const tasks =
+      regime === 'dificil'
+        ? week.tasks.filter((t) => t.core || t.cat === 'paper')
+        : week.tasks;
     const lines = [
       `## ${week.title} (${regime === 'dificil' ? 'Modo Difícil' : 'Modo Normal'})`,
       week.goal,
@@ -480,7 +483,7 @@ export function WeeklyPlanTab({
               <div className="space-y-2">
                 {tasks.map((t) => {
                   const isDone = !!profile.completedTasks[t.id];
-                  const muted = regime === 'dificil' && !t.core;
+                  const muted = regime === 'dificil' && !t.core && t.cat !== 'paper';
                   const isRunning = profile.activeTimerId === t.id;
                   const elapsedSec = liveElapsedMap[t.id] || 0;
 

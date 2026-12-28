@@ -1538,7 +1538,8 @@ export function computeSundayRollover(
 
   // Start clean from preserved assignments (completed tasks + tasks before currentWeek + recurring quiz tasks)
   const nextOverrides: Record<string, number> = {};
-  const queueToPack: ResolvedWeekTask[] = [];
+  const techQueue: ResolvedWeekTask[] = [];
+  const paperQueue: ResolvedWeekTask[] = [];
 
   for (const w of weeks) {
     for (const t of w.tasks) {
@@ -1547,41 +1548,59 @@ export function computeSundayRollover(
         if (t.effectiveWeek !== t.baseWeek) {
           nextOverrides[t.id] = t.effectiveWeek;
         }
+      } else if (t.cat === 'paper') {
+        paperQueue.push(t);
       } else {
-        queueToPack.push(t);
+        techQueue.push(t);
       }
     }
   }
 
-  // If nothing to defer from currentWeek, keep remaining weeks untouched and just advance
-  if (deferredFromWeek.length === 0) {
-    for (const t of queueToPack) {
+  const deferredTech = deferredFromWeek.filter((t) => t.cat !== 'paper');
+  const deferredPaper = deferredFromWeek.filter((t) => t.cat === 'paper');
+
+  // 1. Re-pack PC/tech sequential tasks starting at toWeek within weekly minute budget
+  if (deferredTech.length === 0) {
+    for (const t of techQueue) {
       if (t.effectiveWeek !== t.baseWeek) {
         nextOverrides[t.id] = t.effectiveWeek;
       }
     }
   } else {
-    // Re-pack unfinished sequential tasks starting at toWeek, preserving strict order & zero-debt budget
     let targetWeek = toWeek;
     let bucketMins = 0;
     let bucketCount = 0;
-    let bucketPaperCount = 0;
 
-    for (const t of queueToPack) {
+    for (const t of techQueue) {
       const exceedsBudget = bucketCount > 0 && bucketMins + t.mins > budgetMins;
-      const exceedsPaper = t.cat === 'paper' && bucketPaperCount >= 1;
-      if ((exceedsBudget || exceedsPaper) && targetWeek < 52) {
+      if (exceedsBudget && targetWeek < 52) {
         targetWeek += 1;
         bucketMins = 0;
         bucketCount = 0;
-        bucketPaperCount = 0;
       }
       if (targetWeek !== t.baseWeek) {
         nextOverrides[t.id] = targetWeek;
       }
       bucketMins += t.mins;
       bucketCount += 1;
-      if (t.cat === 'paper') bucketPaperCount += 1;
+    }
+  }
+
+  // 2. Re-pack offline Paper & Pen tasks in a dedicated 1-per-week lane starting at toWeek
+  // Guarantees every week gets at most 1 paper block and deferred paper tasks always land on the immediate next week
+  const hasPaperGap = paperQueue.length > 0 && paperQueue[0].effectiveWeek !== toWeek;
+  if (deferredPaper.length > 0 || hasPaperGap) {
+    paperQueue.forEach((t, idx) => {
+      const targetWeek = Math.min(toWeek + idx, 52);
+      if (targetWeek !== t.baseWeek) {
+        nextOverrides[t.id] = targetWeek;
+      }
+    });
+  } else {
+    for (const t of paperQueue) {
+      if (t.effectiveWeek !== t.baseWeek) {
+        nextOverrides[t.id] = t.effectiveWeek;
+      }
     }
   }
 
