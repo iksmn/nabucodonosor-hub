@@ -10,7 +10,6 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Sparkles,
 } from 'lucide-react';
 import {
   buildDynamicWeeks,
@@ -29,7 +28,6 @@ interface WeeklyPlanTabProps {
   liveElapsedMap: Record<string, number>;
   onUpdateProfile: (patch: Partial<StudyProfileDoc>) => Promise<void>;
   onToggleTimer: (activityId: string) => Promise<void>;
-  onGoToLanguages: () => void;
   onCreateCardForTask?: (task: ResolvedWeekTask) => void;
   onSyncQuadrantsFromMd?: (md: string) => Promise<{ moved: number; created: number }>;
 }
@@ -46,7 +44,6 @@ export function WeeklyPlanTab({
   liveElapsedMap,
   onUpdateProfile,
   onToggleTimer,
-  onGoToLanguages,
   onCreateCardForTask,
   onSyncQuadrantsFromMd,
 }: WeeklyPlanTabProps) {
@@ -287,7 +284,7 @@ export function WeeklyPlanTab({
                 ['all', 'ALL'],
                 ['sql', 'SQL_CORE'],
                 ['dev', 'C#_LAB'],
-                ['micro', 'QUIZ_OPS'],
+                ['micro', 'GESTÃO'],
                 ['paper', 'PAPEL_1X'],
               ] as const
             ).map(([k, label]) => (
@@ -357,7 +354,7 @@ export function WeeklyPlanTab({
                 </span>
               </div>
               <span className="font-mono text-[11px] text-[var(--muted)]">
-                Teto rebalanceado: ~{fmtMins(rolloverPreview.budgetMins)}/sem · máx. 1 Papel/sem
+                Teto rebalanceado: ~{fmtMins(rolloverPreview.budgetMins)}/sem · 1 Papel/sem
               </span>
             </div>
 
@@ -405,13 +402,7 @@ export function WeeklyPlanTab({
               </div>
             ) : (
               <p className="text-xs text-[var(--success)] font-mono">
-                100% das atividades sequenciais desta semana foram concluídas! Confirmar apenas avança para a Semana {rolloverPreview.toWeek + 1}.
-              </p>
-            )}
-
-            {rolloverPreview.closedRecurring.length > 0 && (
-              <p className="text-[11px] font-mono text-[var(--muted)]">
-                * Hábito recorrente de Quiz Diário desta semana fecha sem débito (a semana seguinte já inicia zerada em 0/6).
+                100% das atividades desta semana foram concluídas! Confirmar apenas avança para a Semana {rolloverPreview.toWeek + 1}.
               </p>
             )}
 
@@ -441,21 +432,12 @@ export function WeeklyPlanTab({
         )}
       </div>
 
-      {/* Nota sobre Uniube e atalho para Idiomas */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded border border-dashed border-[var(--border)] bg-[var(--surface)]/80 px-4 py-3 text-xs text-[var(--muted)]">
-        <div>
-          <strong className="font-mono text-[var(--cyber-yellow)]">SYS.NOTE //</strong> Todo{' '}
-          <strong className="text-[var(--text)]">domingo</strong> clique em{' '}
-          <strong className="text-[var(--text)]">FECHAR SEMANA</strong>: o que não foi concluído desliza para a semana seguinte e a fila futura se rebalanceia automaticamente — <strong className="text-[var(--text)]">zero débito</strong>.
-        </div>
-        <button
-          type="button"
-          onClick={onGoToLanguages}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[var(--leisure)]/50 bg-[var(--leisure)]/10 text-[var(--leisure)] font-mono font-semibold whitespace-nowrap cursor-pointer hover:bg-[var(--leisure)]/20 transition self-start sm:self-auto"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>06 // IDIOMAS (7 ILHAS)</span>
-        </button>
+      {/* Nota operacional */}
+      <div className="rounded border border-dashed border-[var(--border)] bg-[var(--surface)]/80 px-4 py-3 text-xs text-[var(--muted)]">
+        <strong className="font-mono text-[var(--cyber-yellow)]">SYS.NOTE //</strong> Foco exclusivo em{' '}
+        <strong className="text-[var(--text)]">Ciência &amp; Engenharia da Computação, Física e Matemática</strong>. Todo{' '}
+        <strong className="text-[var(--text)]">domingo</strong> clique em{' '}
+        <strong className="text-[var(--text)]">FECHAR SEMANA</strong>: o que não foi concluído desliza para a semana seguinte e a fila futura se rebalanceia automaticamente — <strong className="text-[var(--text)]">zero débito</strong>.
       </div>
 
       {/* Grupos de missões */}

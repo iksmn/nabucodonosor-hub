@@ -91,8 +91,10 @@ export function QuadrantsTab({
                 ['all', 'ALL_NODES'],
                 ['sql', 'SQL_SERVER'],
                 ['dotnet', 'C#_DOTNET'],
+                ['math', 'MATEMÁTICA'],
+                ['physics', 'FÍSICA'],
                 ['uniube', 'UNIUBE'],
-                ['base', 'BASE_OPS'],
+                ['base', 'COMPUTAÇÃO'],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -255,8 +257,10 @@ export function QuadrantsTab({
           >
             <option value="sql">SQL Server</option>
             <option value="dotnet">C# / .NET</option>
-            <option value="uniube">Uniube</option>
-            <option value="base">Base / Soft</option>
+            <option value="math">Matemática</option>
+            <option value="physics">Física</option>
+            <option value="uniube">Uniube / Eng.</option>
+            <option value="base">Computação / Base</option>
           </select>
           <select
             value={newQuad}

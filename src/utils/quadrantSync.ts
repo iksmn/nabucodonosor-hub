@@ -83,9 +83,9 @@ const KNOWN_RULES: MatchRule[] = [
     area: 'dotnet',
   },
   {
-    taskPattern: /susanna epp|cap\.\s*1.*conjuntos|cap\.\s*2.*l[oó]gica/i,
+    taskPattern: /susanna epp|cap\.\s*1.*conjuntos|cap\.\s*2.*l[oó]gica|matem[aá]tica/i,
     existingPattern: /matem[aá]tica discreta|susanna epp/i,
-    area: 'uniube',
+    area: 'math',
   },
   {
     taskPattern: /grokking algorithms|grokking data structures/i,
@@ -93,16 +93,18 @@ const KNOWN_RULES: MatchRule[] = [
     area: 'uniube',
   },
   {
-    taskPattern: /sinais e sistemas lineares/i,
-    existingPattern: /sinais e sistemas|eletr[oô]nica anal[oó]gica/i,
-    area: 'uniube',
+    taskPattern: /sinais e sistemas lineares|f[ií]sica|eletr[oô]nica/i,
+    existingPattern: /f[ií]sica|sinais|eletr[oô]nica anal[oó]gica/i,
+    area: 'physics',
   },
 ];
 
 function detectSectionArea(heading: string): AreaId {
   if (/sql/i.test(heading)) return 'sql';
   if (/c#|asp\.net|udemy|observatoriolab/i.test(heading)) return 'dotnet';
-  if (/papel|l[oó]gica|algoritmos|matem[aá]tica|uniube/i.test(heading)) return 'uniube';
+  if (/f[ií]sica|eletr[oô]nica|sinais/i.test(heading)) return 'physics';
+  if (/matem[aá]tica|l[oó]gica|papel/i.test(heading)) return 'math';
+  if (/uniube/i.test(heading)) return 'uniube';
   return 'base';
 }
 

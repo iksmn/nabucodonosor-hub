@@ -6,7 +6,9 @@ export type CardTopic =
   | 'Docker & DBeaver'
   | 'Linux & Git'
   | 'Backend & HTTP'
-  | 'Arq. & Eng. Soft.';
+  | 'Arq. & Eng. Soft.'
+  | 'Matemática'
+  | 'Física';
 
 export interface StudyCardDoc {
   id: string;
@@ -33,6 +35,8 @@ export const CARD_TOPICS: CardTopic[] = [
   'Linux & Git',
   'Backend & HTTP',
   'Arq. & Eng. Soft.',
+  'Matemática',
+  'Física',
 ];
 
 export const CARD_TOPIC_BADGE: Record<CardTopic, string> = {
@@ -42,6 +46,8 @@ export const CARD_TOPIC_BADGE: Record<CardTopic, string> = {
   'Linux & Git': 'border-emerald-500/45 bg-emerald-500/10 text-emerald-400',
   'Backend & HTTP': 'border-indigo-500/45 bg-indigo-500/10 text-indigo-400',
   'Arq. & Eng. Soft.': 'border-fuchsia-500/45 bg-fuchsia-500/10 text-fuchsia-400',
+  'Matemática': 'border-violet-500/45 bg-violet-500/10 text-violet-400',
+  'Física': 'border-rose-500/45 bg-rose-500/10 text-rose-400',
 };
 
 export function todayDateKey(now: Date = new Date()): string {

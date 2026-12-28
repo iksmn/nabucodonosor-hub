@@ -4,8 +4,6 @@ import {
   formatTimerSeconds,
   PROVIDER_META,
   WEEKS,
-  type AnkiLogDoc,
-  type LanguageScheduleDoc,
   type QuadrantItemDoc,
   type StudyProfileDoc,
   type TokenLogDoc,
@@ -16,8 +14,6 @@ import type { StudyCardDoc } from '../data/studyCards';
 interface TelemetryTabProps {
   profile: StudyProfileDoc;
   quadrants: QuadrantItemDoc[];
-  languageSchedules: LanguageScheduleDoc[];
-  ankiLogs: AnkiLogDoc[];
   tokenLogs: TokenLogDoc[];
   studyCards: StudyCardDoc[];
   liveElapsedMap: Record<string, number>;
@@ -83,8 +79,6 @@ const FREE_TIER_BYTES = 1024 * 1024 * 1024; // 1 GiB Firestore Starter Tier
 export function TelemetryTab({
   profile,
   quadrants,
-  languageSchedules,
-  ankiLogs,
   tokenLogs,
   studyCards,
   liveElapsedMap,
@@ -99,7 +93,7 @@ export function TelemetryTab({
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Real storage calculation across all 6 synced Firestore collections
+  // Real storage calculation across all 4 active Firestore collections
   const collections = [
     { name: 'studyProfiles', count: 1, bytes: estimateBytes(profile) + 64 },
     {
@@ -108,24 +102,14 @@ export function TelemetryTab({
       bytes: quadrants.reduce((acc, d) => acc + estimateBytes(d) + 48, 0),
     },
     {
-      name: 'languageSchedules',
-      count: languageSchedules.length,
-      bytes: languageSchedules.reduce((acc, d) => acc + estimateBytes(d) + 48, 0),
-    },
-    {
-      name: 'ankiLogs',
-      count: ankiLogs.length,
-      bytes: ankiLogs.reduce((acc, d) => acc + estimateBytes(d) + 48, 0),
+      name: 'studyCards',
+      count: studyCards.length,
+      bytes: studyCards.reduce((acc, d) => acc + estimateBytes(d) + 48, 0),
     },
     {
       name: 'tokenLogs',
       count: tokenLogs.length,
       bytes: tokenLogs.reduce((acc, d) => acc + estimateBytes(d) + 48, 0),
-    },
-    {
-      name: 'studyCards',
-      count: studyCards.length,
-      bytes: studyCards.reduce((acc, d) => acc + estimateBytes(d) + 48, 0),
     },
   ];
 
@@ -142,8 +126,6 @@ export function TelemetryTab({
       const t = w.tasks.find((item) => item.id === id);
       if (t) return t.title;
     }
-    const lang = languageSchedules.find((s) => `lang_${s.id}` === id);
-    if (lang) return `${lang.languageLabel} — ${lang.title}`;
     return id;
   };
 
@@ -343,7 +325,7 @@ export function TelemetryTab({
 
           {allTimers.length === 0 ? (
             <div className="p-4 rounded border border-dashed border-[var(--border)] text-xs text-[var(--muted)] font-mono">
-              Nenhum tempo registrado ainda. Clique no botão Play em qualquer tarefa do Plano Semanal ou aula de Idiomas para iniciar a contagem.
+              Nenhum tempo registrado ainda. Clique no botão Play em qualquer atividade do Plano Semanal para iniciar a contagem.
             </div>
           ) : (
             <div className="space-y-2 max-h-72 overflow-y-auto pr-1">

@@ -16,13 +16,11 @@ import {
 import {
   Activity,
   BookMarked,
-  BrainCircuit,
   CalendarCheck2,
   Check,
   Copy,
   Cpu,
   ExternalLink,
-  Globe2,
   Grid2x2,
   Layers,
   LogIn,
@@ -44,16 +42,11 @@ import {
 } from './firebase';
 import {
   buildDynamicWeeks,
-  createInitialLanguageSchedules,
   createInitialProfile,
   createInitialQuadrants,
   createInitialTokenLogs,
   formatTimerSeconds,
-  QUIZ_TRACKS,
-  type AnkiLogDoc,
   type AreaId,
-  type LanguageCode,
-  type LanguageScheduleDoc,
   type QuadId,
   type QuadrantItemDoc,
   type ResolvedWeekTask,
@@ -72,15 +65,13 @@ import {
 import { MatrixRain } from './components/MatrixRain';
 import { WorldClockTicker } from './components/WorldClockTicker';
 import { WeeklyPlanTab } from './components/WeeklyPlanTab';
-import { DailyQuizTab } from './components/DailyQuizTab';
 import { FlashcardsTab, type CardDraft } from './components/FlashcardsTab';
 import { QuadrantsTab } from './components/QuadrantsTab';
 import { UdemyCareerTab } from './components/UdemyCareerTab';
-import { LanguagesTab } from './components/LanguagesTab';
 import { TelemetryTab } from './components/TelemetryTab';
 import { planQuadrantSync } from './utils/quadrantSync';
 
-type TabId = 'weekly' | 'quiz' | 'cards' | 'quadrants' | 'career' | 'languages' | 'telemetry';
+type TabId = 'weekly' | 'cards' | 'quadrants' | 'career' | 'telemetry';
 
 const PREVIEW_OWNER = 'preview';
 const ALLOWED_EMAIL = (import.meta.env.VITE_ALLOWED_EMAIL || '').trim().toLowerCase();
@@ -94,22 +85,22 @@ function isAllowedUser(u: User | null): boolean {
 function normalizeProfile(raw: Partial<StudyProfileDoc>, uid: string): StudyProfileDoc {
   const base = createInitialProfile(uid);
   return {
-    ...base,
-    ...raw,
     ownerId: uid,
+    regime: raw.regime === 'normal' || raw.regime === 'dificil' ? raw.regime : base.regime,
+    activeWeek:
+      typeof raw.activeWeek === 'number' && Number.isFinite(raw.activeWeek)
+        ? Math.min(Math.max(Math.trunc(raw.activeWeek), 0), 52)
+        : base.activeWeek,
     completedTasks: raw.completedTasks ?? base.completedTasks,
     taskWeekOverrides: raw.taskWeekOverrides ?? {},
     lastSundayRollover: raw.lastSundayRollover ?? '',
     taskTimers: raw.taskTimers ?? {},
     activeTimerId: raw.activeTimerId ?? '',
     activeTimerStartedAt: raw.activeTimerStartedAt ?? '',
-    quizLevels: raw.quizLevels ?? base.quizLevels,
-    quizReviews: raw.quizReviews ?? base.quizReviews,
-    quizMastered: raw.quizMastered ?? base.quizMastered,
-    quizWeekKey: raw.quizWeekKey ?? base.quizWeekKey,
-    quizWeekDone: typeof raw.quizWeekDone === 'number' ? raw.quizWeekDone : 0,
+    selfAssessmentQuarter: raw.selfAssessmentQuarter ?? base.selfAssessmentQuarter,
     selfAssessmentScores: raw.selfAssessmentScores ?? base.selfAssessmentScores,
     selfAssessmentNotes: raw.selfAssessmentNotes ?? base.selfAssessmentNotes,
+    updatedAt: raw.updatedAt ?? base.updatedAt,
   };
 }
 
@@ -128,8 +119,6 @@ export function App() {
     createInitialProfile(PREVIEW_OWNER)
   );
   const [quadrants, setQuadrants] = useState<QuadrantItemDoc[]>([]);
-  const [languageSchedules, setLanguageSchedules] = useState<LanguageScheduleDoc[]>([]);
-  const [ankiLogs, setAnkiLogs] = useState<AnkiLogDoc[]>([]);
   const [tokenLogs, setTokenLogs] = useState<TokenLogDoc[]>([]);
   const [studyCards, setStudyCards] = useState<StudyCardDoc[]>([]);
   const [cardDraftSeed, setCardDraftSeed] = useState<CardDraft | null>(null);
@@ -167,11 +156,10 @@ export function App() {
       uid: string,
       needProfile: boolean,
       needQuads: boolean,
-      needLangs: boolean,
       needTokens: boolean,
       needCards = false
     ) => {
-      if (!needProfile && !needQuads && !needLangs && !needTokens && !needCards) return;
+      if (!needProfile && !needQuads && !needTokens && !needCards) return;
       try {
         const batch = writeBatch(db);
         if (needProfile) {
@@ -180,11 +168,6 @@ export function App() {
         if (needQuads) {
           for (const item of createInitialQuadrants(uid)) {
             batch.set(doc(collection(db, 'quadrantItems')), item);
-          }
-        }
-        if (needLangs) {
-          for (const entry of createInitialLanguageSchedules(uid)) {
-            batch.set(doc(collection(db, 'languageSchedules')), entry);
           }
         }
         if (needTokens) {
@@ -222,8 +205,6 @@ export function App() {
         setSyncLabel(u ? 'ACCESS_DENIED' : 'LOCKED_NODE');
         setProfile(createInitialProfile(PREVIEW_OWNER));
         setQuadrants([]);
-        setLanguageSchedules([]);
-        setAnkiLogs([]);
         setTokenLogs([]);
         setStudyCards([]);
         return;
@@ -232,7 +213,6 @@ export function App() {
       setSyncLabel('SYNCING_LINK...');
       let seededProfile = false;
       let seededQuads = false;
-      let seededLangs = false;
       let seededTokens = false;
       let seededCards = false;
 
@@ -277,53 +257,6 @@ export function App() {
         )
       );
 
-      const qLangs = query(
-        collection(db, 'languageSchedules'),
-        where('ownerId', '==', u.uid)
-      );
-      unsubs.push(
-        onSnapshot(
-          qLangs,
-          (snap) => {
-            if (snap.empty && !seededLangs) {
-              seededLangs = true;
-              seedIfEmpty(u.uid, false, false, true, false).catch(() => {});
-              return;
-            }
-            const docs: LanguageScheduleDoc[] = snap.docs.map((d) => ({
-              ...(d.data() as Omit<LanguageScheduleDoc, 'id'>),
-              id: d.id,
-            }));
-            docs.sort(
-              (a, b) =>
-                a.language.localeCompare(b.language) ||
-                a.stage.localeCompare(b.stage) ||
-                a.title.localeCompare(b.title)
-            );
-            setLanguageSchedules(docs);
-          },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'languageSchedules')
-        )
-      );
-
-      const qAnki = query(
-        collection(db, 'ankiLogs'),
-        where('ownerId', '==', u.uid)
-      );
-      unsubs.push(
-        onSnapshot(
-          qAnki,
-          (snap) => {
-            const docs: AnkiLogDoc[] = snap.docs.map((d) => ({
-              ...(d.data() as Omit<AnkiLogDoc, 'id'>),
-              id: d.id,
-            }));
-            setAnkiLogs(docs);
-          },
-          (err) => handleFirestoreError(err, OperationType.LIST, 'ankiLogs')
-        )
-      );
-
       const qTokens = query(
         collection(db, 'tokenLogs'),
         where('ownerId', '==', u.uid)
@@ -334,7 +267,7 @@ export function App() {
           (snap) => {
             if (snap.empty && !seededTokens) {
               seededTokens = true;
-              seedIfEmpty(u.uid, false, false, false, true).catch(() => {});
+              seedIfEmpty(u.uid, false, false, true, false).catch(() => {});
               return;
             }
             const docs: TokenLogDoc[] = snap.docs.map((d) => ({
@@ -358,7 +291,7 @@ export function App() {
           (snap) => {
             if (snap.empty && !seededCards) {
               seededCards = true;
-              seedIfEmpty(u.uid, false, false, false, false, true).catch(() => {});
+              seedIfEmpty(u.uid, false, false, false, true).catch(() => {});
               return;
             }
             const docs: StudyCardDoc[] = snap.docs.map((d) => ({
@@ -420,7 +353,6 @@ export function App() {
       const nowMs = Date.now();
       const nextTimers: Record<string, number> = { ...(profile.taskTimers || {}) };
 
-      // Flush currently running timer if any
       if (profile.activeTimerId && profile.activeTimerStartedAt) {
         const started = Date.parse(profile.activeTimerStartedAt);
         const delta = Number.isNaN(started) ? 0 : Math.max(0, Math.floor((nowMs - started) / 1000));
@@ -428,14 +360,12 @@ export function App() {
       }
 
       if (profile.activeTimerId === activityId) {
-        // Pause active timer
         await handleUpdateProfile({
           taskTimers: nextTimers,
           activeTimerId: '',
           activeTimerStartedAt: '',
         });
       } else {
-        // Switch / start new timer
         await handleUpdateProfile({
           taskTimers: nextTimers,
           activeTimerId: activityId.slice(0, 128),
@@ -539,95 +469,6 @@ export function App() {
     [ensureAuthenticated, quadrants]
   );
 
-  const handleToggleAnki = useCallback(
-    async (weekIndex: number, dayIndex: number) => {
-      const activeUser = await ensureAuthenticated();
-      if (!activeUser) return;
-      const logId = `${activeUser.uid}_w${weekIndex}_${dayIndex}`;
-      const existing = ankiLogs.find(
-        (l) => l.weekIndex === weekIndex && l.dayIndex === dayIndex
-      );
-      const wasDone = Boolean(
-        existing && (existing.enDone || existing.itDone || existing.minutes > 0)
-      );
-      const nextDone = !wasDone;
-      try {
-        await setDoc(doc(db, 'ankiLogs', logId), {
-          ownerId: activeUser.uid,
-          weekIndex,
-          dayIndex,
-          enDone: nextDone,
-          itDone: nextDone,
-          minutes: nextDone ? 10 : 0,
-          updatedAt: new Date().toISOString(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, `ankiLogs/${logId}`);
-      }
-    },
-    [ankiLogs, ensureAuthenticated]
-  );
-
-  const handleAddLanguageSchedule = useCallback(
-    async (entry: {
-      language: LanguageCode;
-      languageLabel: string;
-      title: string;
-      stage: string;
-      ankiCards: string;
-      notes: string;
-    }) => {
-      const activeUser = await ensureAuthenticated();
-      if (!activeUser) return;
-      try {
-        await addDoc(collection(db, 'languageSchedules'), {
-          ownerId: activeUser.uid,
-          ...entry,
-          status: 'planned',
-          updatedAt: new Date().toISOString(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, 'languageSchedules');
-      }
-    },
-    [ensureAuthenticated]
-  );
-
-  const handleCycleLanguageStatus = useCallback(
-    async (entry: LanguageScheduleDoc) => {
-      const activeUser = await ensureAuthenticated();
-      if (!activeUser) return;
-      const next =
-        entry.status === 'planned'
-          ? 'in_progress'
-          : entry.status === 'in_progress'
-          ? 'done'
-          : 'planned';
-      try {
-        await updateDoc(doc(db, 'languageSchedules', entry.id), {
-          status: next,
-          updatedAt: new Date().toISOString(),
-        });
-      } catch (err) {
-        handleFirestoreError(err, OperationType.UPDATE, `languageSchedules/${entry.id}`);
-      }
-    },
-    [ensureAuthenticated]
-  );
-
-  const handleDeleteLanguageSchedule = useCallback(
-    async (id: string) => {
-      const activeUser = await ensureAuthenticated();
-      if (!activeUser) return;
-      try {
-        await deleteDoc(doc(db, 'languageSchedules', id));
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, `languageSchedules/${id}`);
-      }
-    },
-    [ensureAuthenticated]
-  );
-
   const handleAddTokenLog = useCallback(
     async (entry: {
       date: string;
@@ -642,7 +483,12 @@ export function App() {
       try {
         await addDoc(collection(db, 'tokenLogs'), {
           ownerId: activeUser.uid,
-          ...entry,
+          date: entry.date.slice(0, 32),
+          provider: entry.provider,
+          topic: entry.topic.slice(0, 160),
+          inputTokens: Math.max(0, Math.min(100000000, Math.trunc(entry.inputTokens))),
+          outputTokens: Math.max(0, Math.min(100000000, Math.trunc(entry.outputTokens))),
+          notes: entry.notes.slice(0, 300),
           createdAt: new Date().toISOString(),
         });
       } catch (err) {
@@ -749,12 +595,12 @@ export function App() {
   );
 
   const handleCreateCardFromTask = useCallback((task: ResolvedWeekTask) => {
-    const topic: CardTopic =
-      task.cat === 'sql'
-        ? 'SQL Server'
-        : task.cat === 'dev'
-        ? 'C# / .NET'
-        : 'Arq. & Eng. Soft.';
+    let topic: CardTopic = 'Arq. & Eng. Soft.';
+    if (task.cat === 'sql') topic = 'SQL Server';
+    else if (task.cat === 'dev') topic = 'C# / .NET';
+    else if (/sinais|f[ií]sica|eletr[oô]nica/i.test(task.title)) topic = 'Física';
+    else if (/susanna epp|l[oó]gica|conjuntos|matem[aá]tica/i.test(task.title)) topic = 'Matemática';
+
     setCardDraftSeed({
       topic,
       source: `Sem ${task.baseWeek + 1} · Concluída`,
@@ -773,10 +619,6 @@ export function App() {
   const handleCopyGlobalSummary = async () => {
     const w = dynamicWeeks[profile.activeWeek] || dynamicWeeks[0];
     const doneCount = w.tasks.filter((t) => profile.completedTasks[t.id]).length;
-    const levelsText = QUIZ_TRACKS.map(
-      (t) => `${t.label}: N${profile.quizLevels[t.id] ?? 0}`
-    ).join(' | ');
-    const langDone = languageSchedules.filter((s) => s.status === 'done').length;
     const totalTracked = Object.values(liveElapsedMap).reduce((a, b) => a + b, 0);
     const dueCardsCount = studyCards.filter((c) => c.dueAt <= todayDateKey()).length;
     const rolloverTag = profile.lastSundayRollover
@@ -784,11 +626,9 @@ export function App() {
       : '';
     const summary = [
       `Resumo NABUCODONOSOR — ${new Date().toLocaleDateString('pt-BR')}`,
-      `- Semana ativa: ${w.shortLabel} (${doneCount}/${w.tasks.length} tarefas técnicas, modo ${profile.regime}, tempo cronometrado: ${formatTimerSeconds(totalTracked)}${rolloverTag})`,
-      `- Quiz Diário: ${levelsText} | Pendências: ${profile.quizReviews.length}`,
-      `- Cartões Anki: ${studyCards.length} no deck (${dueCardsCount} para revisar hoje)`,
+      `- Semana ativa: ${w.shortLabel} (${doneCount}/${w.tasks.length} tarefas, modo ${profile.regime}, tempo cronometrado: ${formatTimerSeconds(totalTracked)}${rolloverTag})`,
+      `- Cartões de Estudo: ${studyCards.length} no deck (${dueCardsCount} para revisar hoje)`,
       `- 4 Quadrantes: ${quadrants.filter((q) => q.quad === 'q3').length} em "Sei que sei", ${quadrants.filter((q) => q.quad === 'q2').length} em foco`,
-      `- Idiomas (7 ilhas): ${langDone}/${languageSchedules.length} aulas concluídas`,
     ].join('\n');
     try {
       await navigator.clipboard.writeText(summary);
@@ -799,15 +639,13 @@ export function App() {
     }
   };
 
-  // Menu order: Cartões after Quiz Diário; Idiomas kept right AFTER Udemy, followed by Telemetria & Quota
+  // 5 focused tabs: Ciência & Engenharia da Computação, Física e Matemática
   const tabs: { id: TabId; code: string; label: string; icon: typeof CalendarCheck2 }[] = [
     { id: 'weekly', code: '01', label: 'Plano Semanal', icon: CalendarCheck2 },
-    { id: 'quiz', code: '02', label: 'Quiz Diário', icon: BrainCircuit },
-    { id: 'cards', code: '03', label: 'Cartões (Anki)', icon: Layers },
-    { id: 'quadrants', code: '04', label: 'Matriz 4Q', icon: Grid2x2 },
-    { id: 'career', code: '05', label: 'Udemy & Carreira', icon: BookMarked },
-    { id: 'languages', code: '06', label: 'Idiomas (Lazer)', icon: Globe2 },
-    { id: 'telemetry', code: '07', label: 'Telemetria & Quota', icon: Activity },
+    { id: 'cards', code: '02', label: 'Cartões de Estudo', icon: Layers },
+    { id: 'quadrants', code: '03', label: 'Matriz 4Q', icon: Grid2x2 },
+    { id: 'career', code: '04', label: 'Udemy & Carreira', icon: BookMarked },
+    { id: 'telemetry', code: '05', label: 'Telemetria & Quota', icon: Activity },
   ];
 
   const isAuthorized = isAllowedUser(user);
@@ -864,8 +702,8 @@ export function App() {
               </div>
 
               <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed pt-1">
-                Console pessoal de engenharia backend (.NET / SQL Server), matriz epistêmica,
-                7 ilhas de idiomas e telemetria de estudos. Conecte sua identidade autorizada.
+                Console pessoal exclusivo para Ciência &amp; Engenharia da Computação, Física e
+                Matemática (C#/.NET, SQL Server, Uniube, Cartões SRS e Matriz 4Q).
               </p>
             </div>
 
@@ -879,8 +717,8 @@ export function App() {
                 <span className="text-[var(--cyber-yellow)]">SINGLE_OPERATOR_LOCK</span>
               </div>
               <div>
-                <span className="text-[var(--success)]">&gt;</span> STACK:{' '}
-                <span className="text-[var(--accent)]">C# · .NET · SQL_SERVER · 7_LANGUAGES</span>
+                <span className="text-[var(--success)]">&gt;</span> SCOPE:{' '}
+                <span className="text-[var(--accent)]">CS · CE · C#/.NET · SQL · MATH · PHYSICS</span>
               </div>
             </div>
 
@@ -962,7 +800,7 @@ export function App() {
       {/* Cabeçalho HUD com Ticker Mundial Deslizante no topo */}
       <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--surface)]/92 backdrop-blur-md">
         <WorldClockTicker />
-        <div className="h-0.5 w-full bg-gradient-to-r from-[var(--accent)] via-[var(--cyber-yellow)] to-[var(--leisure)] opacity-85" />
+        <div className="h-0.5 w-full bg-gradient-to-r from-[var(--accent)] via-[var(--cyber-yellow)] to-[var(--success)] opacity-85" />
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -994,7 +832,7 @@ export function App() {
             </div>
             <p className="font-mono text-[11px] text-[var(--muted)] flex items-center gap-1.5">
               <Cpu className="w-3 h-3 text-[var(--accent)]" />
-              <span>BACKEND C#/.NET · SQL SERVER · UNIUBE 2027 · 7 ILHAS DE IDIOMAS</span>
+              <span>CIÊNCIA &amp; ENG. DA COMPUTAÇÃO · C#/.NET · SQL SERVER · FÍSICA · MATEMÁTICA</span>
             </p>
           </div>
 
@@ -1041,12 +879,11 @@ export function App() {
           </div>
         </div>
 
-        {/* Navegação das 6 abas (Idiomas posicionada após Udemy) */}
+        {/* Navegação das 5 abas focadas */}
         <nav className="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto pb-0">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
-            const isLeisure = tab.id === 'languages';
             const isTelemetry = tab.id === 'telemetry';
             return (
               <button
@@ -1055,9 +892,7 @@ export function App() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-display font-semibold uppercase tracking-wide whitespace-nowrap border-b-2 transition cursor-pointer ${
                   active
-                    ? isLeisure
-                      ? 'border-[var(--leisure)] text-[var(--leisure)] bg-[var(--leisure)]/5'
-                      : isTelemetry
+                    ? isTelemetry
                       ? 'border-[var(--cyber-yellow)] text-[var(--cyber-yellow)] bg-amber-500/5'
                       : 'border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/5'
                     : 'border-transparent text-[var(--muted)] hover:text-[var(--text)]'
@@ -1080,13 +915,9 @@ export function App() {
             liveElapsedMap={liveElapsedMap}
             onUpdateProfile={handleUpdateProfile}
             onToggleTimer={handleToggleTimer}
-            onGoToLanguages={() => setActiveTab('languages')}
             onCreateCardForTask={handleCreateCardFromTask}
             onSyncQuadrantsFromMd={handleApplyExportMdToQuadrants}
           />
-        )}
-        {activeTab === 'quiz' && (
-          <DailyQuizTab profile={profile} onUpdateProfile={handleUpdateProfile} />
         )}
         {activeTab === 'cards' && (
           <FlashcardsTab
@@ -1111,27 +942,10 @@ export function App() {
         {activeTab === 'career' && (
           <UdemyCareerTab profile={profile} onUpdateProfile={handleUpdateProfile} />
         )}
-        {activeTab === 'languages' && (
-          <LanguagesTab
-            activeWeek={profile.activeWeek}
-            weeks={dynamicWeeks}
-            activeTimerId={profile.activeTimerId}
-            liveElapsedMap={liveElapsedMap}
-            schedules={languageSchedules}
-            ankiLogs={ankiLogs}
-            onToggleAnki={handleToggleAnki}
-            onToggleTimer={handleToggleTimer}
-            onAddSchedule={handleAddLanguageSchedule}
-            onCycleStatus={handleCycleLanguageStatus}
-            onDeleteSchedule={handleDeleteLanguageSchedule}
-          />
-        )}
         {activeTab === 'telemetry' && (
           <TelemetryTab
             profile={profile}
             quadrants={quadrants}
-            languageSchedules={languageSchedules}
-            ankiLogs={ankiLogs}
             tokenLogs={tokenLogs}
             studyCards={studyCards}
             liveElapsedMap={liveElapsedMap}
