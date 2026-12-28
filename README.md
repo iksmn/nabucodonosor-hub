@@ -4,9 +4,9 @@ Console web pessoal com estética **Cyberpunk / Matrix (1999)** focado exclusiva
 
 ## Funcionalidades
 - **World Clock Ticker:** barra deslizante contínua no topo com relógios ao vivo em LA, NY, Londres, Paris, Amsterdam, Moscow, Teerã, Delhi, Pequim e Tóquio.
-- **01 // Plano Semanal:** fila sequencial deslizante com **Fechamento de Domingo (sem débito)** — atividades não concluídas são adiadas automaticamente para a semana seguinte com rebalanceamento de carga (criando semanas extras quando necessário), modos *Normal* e *Difícil*, cronômetro **Play/Pause** por atividade e 1 sessão semanal **Papel & Caneta (Zero LLM)** em faixa dedicada (1×/sem) por *Discrete Mathematics (Epp)*, *Grokking Algorithms*, *Grokking Data Structures* e *Sinais e Sistemas Lineares*.
+- **01 // Plano Semanal:** destaque motivacional no topo com todas as conquistas de **Sei que sei (Q3)**, fila sequencial deslizante com **Fechamento de Domingo (sem débito)**, modos *Normal* e *Difícil*, cronômetro **Play/Pause** por atividade e 1 sessão semanal **Papel & Caneta (Zero LLM)** em faixa dedicada (1×/sem). Concluir uma tarefa atualiza automaticamente a Matriz 4Q (sem tarefas burocráticas de gestão).
 - **02 // Cartões de Estudo (SRS):** flashcards de pergunta e resposta em Computação, Engenharia, Matemática e Física com repetição espaçada (**SM-2**), atalhos de teclado (`Espaço` e `1–4`), exportação **CSV** e botão **`+CARD`** em toda atividade concluída.
-- **03 // Matriz 4Q:** quadro editável dos 4 Quadrantes do Conhecimento (*SQL*, *C#/.NET*, *Matemática*, *Física*, *Uniube*, *Computação*) com **sincronização automática via `EXPORT_MD`**.
+- **03 // Matriz 4Q:** quadro editável dos 4 Quadrantes do Conhecimento (*SQL*, *C#/.NET*, *Matemática*, *Física*, *Uniube*, *Computação*) atualizado automaticamente ao concluir tarefas na plataforma ou via **`EXPORT_MD`**.
 - **04 // Udemy & Carreira:** mapa cirúrgico do curso C# Essencial, telemetria de autoavaliação trimestral e protocolo de micro-estudo no expediente.
 - **05 // Telemetria & Quota:** estimativa em tempo real de armazenamento nas 4 coleções ativas (`studyProfiles`, `quadrantItems`, `studyCards`, `tokenLogs`), tempo contabilizado pelos timers e somatória semanal/geral de consumo de tokens LLM.
 

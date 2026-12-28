@@ -69,7 +69,7 @@ import { FlashcardsTab, type CardDraft } from './components/FlashcardsTab';
 import { QuadrantsTab } from './components/QuadrantsTab';
 import { UdemyCareerTab } from './components/UdemyCareerTab';
 import { TelemetryTab } from './components/TelemetryTab';
-import { planQuadrantSync } from './utils/quadrantSync';
+import { planQuadrantSync, planTaskCompletionSync } from './utils/quadrantSync';
 
 type TabId = 'weekly' | 'cards' | 'quadrants' | 'career' | 'telemetry';
 
@@ -464,6 +464,54 @@ export function App() {
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, 'quadrantItems');
         return { moved: 0, created: 0 };
+      }
+    },
+    [ensureAuthenticated, quadrants]
+  );
+
+  const handleSyncCompletedTaskToQuadrants = useCallback(
+    async (
+      task: ResolvedWeekTask
+    ): Promise<{ moved: number; created: number; titles: string[] }> => {
+      const activeUser = await ensureAuthenticated();
+      if (!activeUser) return { moved: 0, created: 0, titles: [] };
+      const actions = planTaskCompletionSync(task, quadrants);
+      if (actions.length === 0) return { moved: 0, created: 0, titles: [] };
+
+      const nowIso = new Date().toISOString();
+      const batch = writeBatch(db);
+      let moved = 0;
+      let created = 0;
+      const titles: string[] = [];
+
+      for (const act of actions) {
+        if (act.kind === 'move' && act.existingId) {
+          batch.update(doc(db, 'quadrantItems', act.existingId), {
+            quad: act.targetQuad,
+            updatedAt: nowIso,
+          });
+          moved += 1;
+          titles.push(act.title);
+        } else if (act.kind === 'create') {
+          batch.set(doc(collection(db, 'quadrantItems')), {
+            ownerId: activeUser.uid,
+            title: act.title.slice(0, 200),
+            area: act.area,
+            quad: act.targetQuad,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          });
+          created += 1;
+          titles.push(act.title);
+        }
+      }
+
+      try {
+        await batch.commit();
+        return { moved, created, titles };
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, 'quadrantItems');
+        return { moved: 0, created: 0, titles: [] };
       }
     },
     [ensureAuthenticated, quadrants]
@@ -912,11 +960,14 @@ export function App() {
         {activeTab === 'weekly' && (
           <WeeklyPlanTab
             profile={profile}
+            quadrants={quadrants}
             liveElapsedMap={liveElapsedMap}
             onUpdateProfile={handleUpdateProfile}
             onToggleTimer={handleToggleTimer}
             onCreateCardForTask={handleCreateCardFromTask}
             onSyncQuadrantsFromMd={handleApplyExportMdToQuadrants}
+            onTaskCompletedSync={handleSyncCompletedTaskToQuadrants}
+            onGoToQuadrants={() => setActiveTab('quadrants')}
           />
         )}
         {activeTab === 'cards' && (

@@ -246,3 +246,22 @@ export function planQuadrantSync(
 
   return [...byId.values(), ...finalActions];
 }
+
+/**
+ * Computes automatic 4-Quadrants promotion when a single study task is checked off in the platform.
+ * Uses the same deterministic domain rules as EXPORT_MD sync.
+ */
+export function planTaskCompletionSync(
+  task: { title: string; cat: 'sql' | 'dev' | 'paper' },
+  existingItems: QuadrantItemDoc[]
+): QuadrantSyncAction[] {
+  const sectionHeader =
+    task.cat === 'sql'
+      ? '### 1. SQL Fundamental'
+      : task.cat === 'dev'
+      ? '### 2. C# / POO / ASP.NET'
+      : '### 3. Papel & Caneta · Matemática & Física';
+  const syntheticMd = `${sectionHeader}\n- [x] ${task.title}`;
+  return planQuadrantSync(syntheticMd, existingItems).filter((a) => a.kind !== 'noop');
+}
+

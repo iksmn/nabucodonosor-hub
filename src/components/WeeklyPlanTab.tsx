@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Award,
   CalendarClock,
   CheckCircle2,
   Circle,
@@ -12,11 +13,13 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
+  AREA_LABELS,
   buildDynamicWeeks,
   CAT_META,
   computeSundayRollover,
   formatTimerSeconds,
   getLocalDateKey,
+  type QuadrantItemDoc,
   type RegimeMode,
   type ResolvedWeekTask,
   type StudyProfileDoc,
@@ -25,11 +28,16 @@ import {
 
 interface WeeklyPlanTabProps {
   profile: StudyProfileDoc;
+  quadrants: QuadrantItemDoc[];
   liveElapsedMap: Record<string, number>;
   onUpdateProfile: (patch: Partial<StudyProfileDoc>) => Promise<void>;
   onToggleTimer: (activityId: string) => Promise<void>;
   onCreateCardForTask?: (task: ResolvedWeekTask) => void;
   onSyncQuadrantsFromMd?: (md: string) => Promise<{ moved: number; created: number }>;
+  onTaskCompletedSync?: (
+    task: ResolvedWeekTask
+  ) => Promise<{ moved: number; created: number; titles: string[] }>;
+  onGoToQuadrants?: () => void;
 }
 
 function fmtMins(m: number): string {
@@ -41,16 +49,21 @@ function fmtMins(m: number): string {
 
 export function WeeklyPlanTab({
   profile,
+  quadrants,
   liveElapsedMap,
   onUpdateProfile,
   onToggleTimer,
   onCreateCardForTask,
   onSyncQuadrantsFromMd,
+  onTaskCompletedSync,
+  onGoToQuadrants,
 }: WeeklyPlanTabProps) {
   const [catFilter, setCatFilter] = useState<'all' | TaskCategory>('all');
   const [copiedMsg, setCopiedMsg] = useState('');
+  const [quadToast, setQuadToast] = useState('');
   const [showRolloverModal, setShowRolloverModal] = useState(false);
   const [rollingOver, setRollingOver] = useState(false);
+  const [expandMastered, setExpandMastered] = useState(false);
 
   const dynamicWeeks = useMemo(
     () => buildDynamicWeeks(profile.taskWeekOverrides),
@@ -63,6 +76,19 @@ export function WeeklyPlanTab({
 
   const isSundayToday = new Date().getDay() === 0;
   const hasOverrides = Object.keys(profile.taskWeekOverrides || {}).length > 0;
+
+  const q3Items = useMemo(
+    () => quadrants.filter((q) => q.quad === 'q3'),
+    [quadrants]
+  );
+  const q2Count = useMemo(
+    () => quadrants.filter((q) => q.quad === 'q2').length,
+    [quadrants]
+  );
+  const q4Count = useMemo(
+    () => quadrants.filter((q) => q.quad === 'q4').length,
+    [quadrants]
+  );
 
   const rolloverPreview = useMemo(
     () =>
@@ -90,15 +116,26 @@ export function WeeklyPlanTab({
     0
   );
 
-  const toggleTask = async (taskId: string) => {
+  const toggleTask = async (task: ResolvedWeekTask) => {
+    const wasDone = !!profile.completedTasks[task.id];
+    const nextDone = !wasDone;
     const nextCompleted = {
       ...profile.completedTasks,
-      [taskId]: !profile.completedTasks[taskId],
+      [task.id]: nextDone,
     };
-    if (!profile.completedTasks[taskId] && profile.activeTimerId === taskId) {
-      await onToggleTimer(taskId);
+    if (nextDone && profile.activeTimerId === task.id) {
+      await onToggleTimer(task.id);
     }
     await onUpdateProfile({ completedTasks: nextCompleted });
+
+    if (nextDone && onTaskCompletedSync) {
+      const res = await onTaskCompletedSync(task);
+      if (res.moved > 0 || res.created > 0) {
+        const label = res.titles[0] || task.title;
+        setQuadToast(`SEI QUE SEI (+${res.moved + res.created}): ${label}`);
+        setTimeout(() => setQuadToast(''), 5000);
+      }
+    }
   };
 
   const handleConfirmSundayRollover = async () => {
@@ -142,7 +179,7 @@ export function WeeklyPlanTab({
       week.goal,
       '',
     ];
-    (['sql', 'dev', 'micro', 'paper'] as TaskCategory[]).forEach((ck) => {
+    (['sql', 'dev', 'paper'] as TaskCategory[]).forEach((ck) => {
       const group = tasks.filter((t) => t.cat === ck);
       if (!group.length) return;
       lines.push(`### ${CAT_META[ck].label}`);
@@ -174,10 +211,86 @@ export function WeeklyPlanTab({
   };
 
   const catsToShow: TaskCategory[] =
-    catFilter === 'all' ? ['sql', 'dev', 'micro', 'paper'] : [catFilter];
+    catFilter === 'all' ? ['sql', 'dev', 'paper'] : [catFilter];
+
+  const visibleQ3 = expandMastered ? q3Items : q3Items.slice(0, 6);
 
   return (
     <div className="space-y-5">
+      {/* Destaque Motivacional: O que você já domina ("Sei que sei" — Q3) */}
+      <section className="cyber-card border-t-2 border-t-[var(--success)] p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-[var(--success)]/50 bg-[var(--success)]/12 text-[var(--success)] font-bold">
+                <Award className="w-3.5 h-3.5" />
+                <span>SEI QUE SEI // DOMÍNIO CONSOLIDADO ({q3Items.length})</span>
+              </span>
+              <span className="text-[var(--muted)]">
+                EM FOCO (Q2): {q2Count} · NATURAL (Q4): {q4Count}
+              </span>
+            </div>
+            <p className="text-xs text-[var(--muted)]">
+              Prova real do seu progresso — atualizado automaticamente sempre que você conclui uma atividade abaixo.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 font-mono text-xs shrink-0">
+            {q3Items.length > 6 && (
+              <button
+                type="button"
+                onClick={() => setExpandMastered((v) => !v)}
+                className="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--muted)] hover:text-[var(--text)] cursor-pointer"
+              >
+                {expandMastered ? 'RECOLHER' : `VER TODOS (${q3Items.length})`}
+              </button>
+            )}
+            {onGoToQuadrants && (
+              <button
+                type="button"
+                onClick={onGoToQuadrants}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[var(--success)]/50 bg-[var(--success)]/10 text-[var(--success)] hover:bg-[var(--success)]/20 font-semibold cursor-pointer transition"
+              >
+                <span>MATRIZ 4Q</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {quadToast && (
+          <div className="rounded border border-[var(--success)] bg-[var(--success)]/12 px-3 py-2 font-mono text-xs text-[var(--success)] flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span className="truncate">{quadToast}</span>
+          </div>
+        )}
+
+        {q3Items.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {visibleQ3.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-start gap-2 rounded border border-[var(--success)]/35 bg-[var(--bg)]/85 px-3 py-2 text-xs"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-[var(--success)] shrink-0 mt-0.5" />
+                <div className="min-w-0 space-y-1">
+                  <div className="font-medium text-[var(--text)] leading-snug">
+                    {item.title}
+                  </div>
+                  <span className="inline-block font-mono text-[10px] px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--surface-alt)] text-[var(--accent)] uppercase">
+                    {AREA_LABELS[item.area] || item.area}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded border border-dashed border-[var(--border)] p-3 font-mono text-xs text-[var(--muted)]">
+            Conclua sua primeira atividade para promover conquistas automaticamente para &quot;Sei que sei&quot;.
+          </div>
+        )}
+      </section>
+
       {/* Painel HUD da Semana */}
       <div className="cyber-card border-t-2 border-t-[var(--accent)] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -284,7 +397,6 @@ export function WeeklyPlanTab({
                 ['all', 'ALL'],
                 ['sql', 'SQL_CORE'],
                 ['dev', 'C#_LAB'],
-                ['micro', 'GESTÃO'],
                 ['paper', 'PAPEL_1X'],
               ] as const
             ).map(([k, label]) => (
@@ -482,7 +594,7 @@ export function WeeklyPlanTab({
                     >
                       <button
                         type="button"
-                        onClick={() => toggleTask(t.id)}
+                        onClick={() => toggleTask(t)}
                         className="text-left flex items-start gap-2.5 min-w-0 flex-1 cursor-pointer"
                       >
                         {isDone ? (

@@ -1,5 +1,5 @@
 export type RegimeMode = 'normal' | 'dificil';
-export type TaskCategory = 'sql' | 'dev' | 'micro' | 'paper';
+export type TaskCategory = 'sql' | 'dev' | 'paper';
 export type QuadId = 'q1' | 'q2' | 'q3' | 'q4';
 export type AreaId = 'sql' | 'dotnet' | 'math' | 'physics' | 'uniube' | 'base';
 export type TokenProvider = 'gemini' | 'gpt' | 'claude' | 'deepseek' | 'qwen' | 'other';
@@ -69,13 +69,8 @@ export const CAT_META: Record<TaskCategory, { label: string; badge: string; colo
     badge: 'C# / .NET',
     colorClass: 'bg-blue-500',
   },
-  micro: {
-    label: '3. Revisão & Gestão (Matriz 4Q + Planejamento Uniube)',
-    badge: 'Gestão',
-    colorClass: 'bg-emerald-500',
-  },
   paper: {
-    label: '4. Papel & Caneta · Lógica, Algoritmos, Matemática & Física (1×/sem · Zero LLM)',
+    label: '3. Papel & Caneta · Lógica, Algoritmos, Matemática & Física (1×/sem · Zero LLM)',
     badge: 'Papel (1×/sem)',
     colorClass: 'bg-fuchsia-500',
   },
@@ -126,14 +121,6 @@ export const WEEKS: WeekPlan[] = [
         core: true,
         title: 'ObservatorioLab · Missão 1B (115–121): List<Astro> com 5 astros + 3 buscas com Find/FindAll e Lambda',
         dod: 'Buscar "Sirius A" (tratar null), dist <= 5 al e visíveis a olho nu (mag <= 6.0); revisado.',
-      },
-      {
-        id: 'w1m2',
-        cat: 'micro',
-        mins: 10,
-        core: false,
-        title: 'Revisar Matriz dos 4 Quadrantes no domingo e mover itens dominados',
-        dod: 'Atualizar o que migrou de "Sei que não sei" → "Sei que sei".',
       },
       {
         id: 'w1p1',
@@ -417,22 +404,6 @@ export const WEEKS: WeekPlan[] = [
         core: false,
         title: 'Udemy 221–225 (CancellationToken/Async) + aula 279 (List vs IQueryable)',
         dod: 'Manter 230–250 (IA) e 271–309 (C# 9–14 extras) estacionados.',
-      },
-      {
-        id: 'w6m1',
-        cat: 'micro',
-        mins: 20,
-        core: true,
-        title: 'Fechamento da Pré-Temporada: atualizar Autoavaliação + Matriz dos 4 Quadrantes',
-        dod: 'Registrar 3 ganhos concretos de Dez–Jan.',
-      },
-      {
-        id: 'w6m2',
-        cat: 'micro',
-        mins: 20,
-        core: true,
-        title: 'Montar plano de Fevereiro/2027 acoplando Uniube (BD II + Eletrônica Analógica I)',
-        dod: 'Faculdade assume bloco de PC; trabalho + Cartões de Estudo mantêm .NET vivo.',
       },
       {
         id: 'w6p1',
